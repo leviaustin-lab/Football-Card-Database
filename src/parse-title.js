@@ -90,7 +90,9 @@ export function parseTitle(raw, nameIndex) {
   // Serial numbers: "12/99", "/25", "#/10", "1 of 1"
   const s = t.match(/\b1\s*(?:of|\/)\s*1\b/) || t.match(/#?\s*(?:\b\d{1,4}\s*)?\/\s*(\d{1,4})\b/);
   if (s) { out.printRun = s[1] ? +s[1] : 1; t = t.replace(s[0], ' '); }
-  const n = t.match(/(?:#|\bno\.?\s*)\s*([a-z]{0,5}-?\d{1,4}[a-z]{0,3})\b/) || t.match(/#\s*([a-z]{1,4}-[a-z]{1,4})\b/);
+  const n = t.match(/(?:#|\bno\.?\s*)\s*([a-z]{0,5}-?\d{1,4}[a-z]{0,3})\b/) || t.match(/#\s*([a-z]{1,4}-[a-z]{1,4})\b/)
+    // "V-331" is a photo variation of card 331, even without the "#".
+    || t.match(/\b([vp]-?\d{2,4})\b/);
   if (n) { out.number = n[1].toUpperCase(); t = t.replace(n[0], ' '); }
 
   t = ' ' + t.replace(/['.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';

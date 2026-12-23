@@ -88,7 +88,7 @@ test('one eBay sale reported by two feeds counts once; a likely sale is upgraded
 });
 
 test('loose numbers that could mean something still go to review', () => {
-  for (const t of ['Playoff 2000 Contenders Tom Brady Reprinted Rookie Ticket #144 Auto', '2012 Prizm Andrew Luck #203 Rookie RC - SP Variation + Base RC', '2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders',
+  for (const t of ['Panini 2021 Prizm Football Trevor Lawrence Jaguars Silver Prizm Rookie V-331', 'Playoff 2000 Contenders Tom Brady Reprinted Rookie Ticket #144 Auto', '2012 Prizm Andrew Luck #203 Rookie RC - SP Variation + Base RC', '2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders',
     'Panini 2020 Prizm Justin Herbert SP Rookie PSA 10 Chargers #325', '2020 Panini Donruss Optic Joe Burrow #151 Rated Rookie Prizm', 'JUSTIN HERBERT 2020 Panini Prizm #325 ROOKIE SP Black/White PSA 9 Mint', '2020 Donruss Optic Preview Pink Joe Burrow Rated Rookie RC #P301 PSA 9'])
     assert.equal(ing.match(t).cardId, undefined, t);
 });
