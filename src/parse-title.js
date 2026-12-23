@@ -6,8 +6,8 @@ import { PRODUCTS, TEAMS } from './catalog.js';
 import { nameKey } from './text.js';
 
 const REJECT = [
-  [/\b(reprint|reprints|rp|replica|proxy|custom|aceo|novelty|facsimile card|fan art|art card|fake|counterfeit)\b/, 'reprint or custom'],
-  [/\b(lot|lots|bundle|you pick|u pick|pick your|pick a|choose|complete set|team set|set of|your choice|singles?)\b|\bx ?\d{1,3}\b|\(\d{1,3}\)|\b\d{1,3} ?x\b|\b\d+ cards\b|\b\d+ card lot\b/, 'multiple cards'],
+  [/\b(reprint|reprints|reprinted|rp|replica|proxy|custom|aceo|novelty|facsimile card|fan art|art card|fake|counterfeit)\b/, 'reprint or custom'],
+  [/\b(lot|lots|bundle|you pick|u pick|pick your|pick a|choose|complete set|team set|set of|your choice|singles?)\b|\bx ?\d{1,3}\b|\(\d{1,3}\)|\b\d{1,3} ?x\b|\b\d+ cards\b|\b\d+ card lot\b|\+ ?base\b/, 'multiple cards'],
   [/\b(break|breaks|razz|raffle|hobby box|blaster|mega box|hanger|cello|sealed|wax box|factory set|unopened|repack|mystery|packs?)\b/, 'not a single card'],
   [/\b(digital|topps bunt|nft|panini dunk)\b/, 'digital card'],
   [/\b(basketball|baseball|soccer|hockey|nba|wnba|mlb|nhl|ufc|wwe|pokemon|fifa)\b/, 'other sport'],
@@ -28,18 +28,23 @@ const PARALLEL_PHRASES = [
   ['neon green pulsar', 'Neon Green Pulsar'], ['black and white checker', 'Black White Checker'], ['black white checker', 'Black White Checker'],
   ['black and red checker', 'Black Red Checker'], ['red and black checker', 'Black Red Checker'], ['black red checker', 'Black Red Checker'], ['red black checker', 'Black Red Checker'],
   ['white sparkle', 'White Sparkle'], ['die cut', 'Die-Cut'], ['printing plate', 'Printing Plate'], ['superfractor', 'Superfractor'],
-  ['x fractor', 'X-Fractor'], ['xfractor', 'X-Fractor'], ['atomic refractor', 'Atomic Refractor'], ['press proof', 'Press Proof'],
+  ['x fractor', 'X-Fractor'], ['xfractor', 'X-Fractor'], ['x fractors', 'X-Fractor'], ['xfractors', 'X-Fractor'],
+  // Same number, different photo.
+  ['ball at shoulder', 'Ball at Shoulder'], ['turned sideways', 'Turned Sideways'], ['towel down', 'Towel Down'], ['towel up', 'Towel Up'], ['facing forward', 'Facing Forward'],
+  ['stands in background', 'Stands in Background'], ['stands in the background', 'Stands in Background'], ['throwing hand visible', 'Throwing Hand Visible'], ['atomic refractor', 'Atomic Refractor'], ['press proof', 'Press Proof'],
   ['field level', 'Field Level'], ['club level', 'Club Level'], ['premier level', 'Premier Level'], ['concourse', 'Concourse'],
   ['fast break', 'Fast Break'], ['choice', 'Choice'], ['genesis', 'Genesis'],
 ];
 const COLORS = ['silver', 'gold', 'black', 'white', 'red', 'blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'teal', 'aqua', 'bronze', 'copper', 'camo', 'neon', 'lime', 'navy', 'sepia', 'light', 'platinum', 'emerald', 'ruby', 'sapphire'];
 const PATTERNS = ['wave', 'ice', 'disco', 'shimmer', 'scope', 'hyper', 'velocity', 'mojo', 'pulsar', 'lazer', 'laser', 'holo', 'refractor', 'prizm', 'prizms', 'snakeskin', 'tiger', 'zebra', 'elephant',
-  'sparkle', 'glitter', 'reactive', 'fluorescent', 'mosaic', 'seismic', 'cubic', 'diamond', 'stars', 'lava', 'dragon', 'scale', 'checkerboard', 'flash', 'foil', 'border', 'parallel', 'negative', 'variation', 'ssp', 'sp', 'vinyl', 'die-cut', 'pandora', 'canvas', 'shock', 'variations'];
+  'sparkle', 'glitter', 'reactive', 'fluorescent', 'mosaic', 'seismic', 'cubic', 'diamond', 'stars', 'lava', 'dragon', 'scale', 'checkerboard', 'flash', 'foil', 'border', 'parallel', 'negative', 'variation', 'ssp', 'sp', 'vinyl', 'die-cut', 'pandora', 'canvas', 'shock', 'crystals', 'refractors', 'variations'];
+
+const PHOTOS = new Set(['Ball at Shoulder', 'Turned Sideways', 'Towel Down', 'Towel Up', 'Facing Forward', 'Stands in Background', 'Throwing Hand Visible']);
 
 const FILLER = new Set(('football card cards nfl rookie rookies rc rated gem mint mt nm ex vg vgex exmt nmmt good poor fair pristine perfect hot invest investment investor rare look wow hof hofer mvp goat trading base sharp centered beautiful ' +
   'nice clean free ship shipping shipped fast the and of in with a an for by from on at to new year yr first 1st case hit graded slab slabbed grade certified authentic cert population pop color match qb wr rb te ol dl db lb cb de dt k quarterback receiver running back super bowl champion champ legend star superstar great iconic ' +
   'panini topps upper deck vintage original real official licensed collection insert set usa combined read see pics photos raw ungraded ready psa bgs sgc cgc crossover candidate potential worthy possible tough low number numbered no card# hobby retail team teams player ' +
-  'ticket rookieticket autograph autographs autographed auto signature signatures ink on oncard sticker patch jersey relic memorabilia rpa collectible collectibles sports english stunning high end gorgeous key hall fame og classic investment-grade ud nflpa pwe bmwt tracked insured lsu bama clemson oregon ducks sooners usc ucla wolverines buckeyes').split(' '));
+  'ticket rookieticket autograph autographs autographed auto signature signatures ink on oncard sticker patch jersey relic memorabilia rpa collectible collectibles sports english stunning high end gorgeous key hall fame og classic investment-grade ud nflpa pwe bmwt tracked insured lsu bama clemson oregon ducks sooners usc ucla wolverines buckeyes future').split(' '));
 const PLACES = new Set(Object.values(TEAMS).flatMap((t) => t[2].toLowerCase().split(' ')).concat(
   ('arizona st louis oakland los angeles la las vegas san diego francisco indianapolis baltimore redskins commanders football houston oilers phoenix cardinals raiders chargers rams colts niners 49ers bucs pats jags fins boston patriots new york ny ne kc sf gb tb buf bal cin dal den det').split(' ')));
 
@@ -67,6 +72,8 @@ export function parseTitle(raw, nameIndex) {
       out.grade = `${NAMES[g[1]]} ${black ? '10 Black Label' : auth ? 'Authentic' : g[2]}`;
       if (NAMES[g[1]] === 'CGC' && g[2] === '10' && /pristine/.test(t)) out.grade = 'CGC 10 Pristine';
       t = t.replace(g[0], ' ').replace(/\bblack label\b/, ' ');
+      // The signature's own grade: "PSA 6 AUTO 10".
+      t = t.replace(/\b(auto|autograph) (10|[89](?:\.5)?)(?=\s)/, '$1 ');
     } else if (new RegExp(`\\b${GRADER}\\b`).test(t)) {
       out.reject = 'grading company named but no grade found';
       return out;
@@ -101,6 +108,12 @@ export function parseTitle(raw, nameIndex) {
   if (out.product === 'Donruss' && take('optic')) out.product = 'Donruss Optic';
   if (out.product === 'Donruss Optic') take('optic');
 
+  take('or better');
+  // Every 2005 Topps card carries the 50th anniversary logo.
+  if (out.year === 2005 && /^Topps/.test(out.product || '')) take('50th anniversary');
+  // "(AU, RC)" at the end of a title means signed.
+  if (/\(\s*au\b/i.test(String(raw)) && take('au')) t += 'auto ';
+
   out.auto = /\b(auto|autos|autograph|autographs|autographed|signature|signatures|signed|rpa)\b/.test(t);
   out.relic = /\b(patch|jersey|relic|memorabilia|rpa)\b/.test(t);
   out.rookie = /\b(rc|rookie|rookies)\b/.test(t);
@@ -124,9 +137,13 @@ export function parseTitle(raw, nameIndex) {
   for (const x of ['green bay packers', 'green bay', 'cleveland browns']) take(x);
   const words = t.trim().split(' ').filter(Boolean);
   const colour = words.filter((x) => COLORS.includes(x));
-  let pattern = words.filter((x) => PATTERNS.includes(x)).map((x) => (x === 'prizms' ? 'prizm' : x === 'variations' ? 'variation' : x === 'laser' ? 'lazer' : x));
+  let pattern = words.filter((x) => PATTERNS.includes(x)).map((x) => (x === 'prizms' ? 'prizm' : x === 'variations' ? 'variation' : x === 'refractors' ? 'refractor' : x === 'laser' ? 'lazer' : x));
   pattern = [...new Set(pattern)].filter((x) => x !== 'parallel' && !(x === 'prizm' && /Prizm/.test(out.product || '')) && !(x === 'foil' && colour.length));
   const unsure = [];
+  // Every X-Fractor is a refractor.
+  if (found.includes('X-Fractor')) pattern = pattern.filter((x) => x !== 'refractor');
+  // A named photo version already says it is a variation.
+  if (found.some((x) => PHOTOS.has(x))) pattern = pattern.filter((x) => x !== 'variation');
   // "SP" next to a named parallel is the seller saying it is scarce, not another version. Alone, it could be either.
   const scarce = pattern.some((x) => /^s?sp$/.test(x));
   pattern = pattern.filter((x) => !/^s?sp$/.test(x));

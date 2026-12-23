@@ -35,12 +35,13 @@ export function makeIngest(db) {
     if (p.reject) return { reason: p.reject, drop: true };
     if (!p.player) return { reason: 'no known player in the title' };
     if (!p.year || !p.product) return { reason: 'year or set missing' };
-    const player = pickPlayer(p);
-    if (!player) return { reason: 'several players share this name' };
     const set = getSet(db, p.year, p.product);
+    // Two players, one name: the card number settles it when it is a card we have checked.
+    const player = pickPlayer(p) ?? (p.number ? index.get(p.player).filter((x) => q.all.all(x.id, set.id).some((c) => c.verified && c.number.toUpperCase() === p.number)) : []).find((x, i, a) => a.length === 1);
+    if (!player) return { reason: 'several players share this name' };
     let options = q.cards.all(player.id, set.id, p.insert, +p.auto, +p.relic);
     // "Prizm 331 Trevor Lawrence": a bare number that is exactly his card number in this set.
-    if (!p.number && p.unknown.length === 1 && options.some((c) => c.verified && c.number === p.unknown[0])) p.number = p.unknown.pop();
+    if (!p.number && p.unknown.length === 1 && options.some((c) => c.verified && c.number.toUpperCase() === p.unknown[0].toUpperCase())) p.number = p.unknown.pop().toUpperCase();
     if (p.unknown.length) return { reason: `words not understood: ${p.unknown.join(' ')}` };
     // Some cards are only ever signed (rookie tickets); a title that leaves "auto" out still means that card.
     if (!options.length && !p.insert) {

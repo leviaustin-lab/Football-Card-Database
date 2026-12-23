@@ -9,6 +9,14 @@ const ing = makeIngest(db);
 const slug = (id) => db.prepare('SELECT slug FROM cards WHERE id=?').get(id)?.slug;
 
 const HITS = [
+  ['2000 PLAYOFF CONTENDERS AUTOGRAPHED #144 TOM BRADY ROOKIE RC PSA 6 AUTO 10', '2000-playoff-contenders-tom-brady-144-auto', 'PSA 6'],
+  ['2019 Panini Prizm: #301 Kyler Murray NM-MT OR BETTER', '2019-panini-prizm-kyler-murray-301', 'Raw'],
+  ['2012 Panini Prizm Andrew Luck Turned Sideways #203 Colts RC Rookie PSA 10', '2012-panini-prizm-andrew-luck-203-turned-sideways', 'PSA 10'],
+  ['2012 Panini Prizm - SP Variation Russell Wilson #230 Towel Down (RC)', '2012-panini-prizm-russell-wilson-230-towel-down', 'Raw'],
+  ['Topps 2005 Aaron Rodgers Rookie #431 50th Anniversary Green Bay Packers PSA 9', '2005-topps-aaron-rodgers-431', 'PSA 9'],
+  ['2012 Topps Chrome Russell Wilson Xfractors Refractor Rookie RC #40 Seahawks PSA 10', '2012-topps-chrome-russell-wilson-40-x-fractor', 'PSA 10'],
+  ['ADRIAN PETERSON 2007 Topps Chrome #TC181 PSA 9 MINT MINNESOTA VIKINGS', '2007-topps-chrome-adrian-peterson-tc181', 'PSA 9'],
+  ['2020 Panini Prizm - Rookie Justin Jefferson #398 Silver Prizm Autographs (AU, RC)', '2020-panini-prizm-justin-jefferson-398-silver-auto', 'Raw'],
   ['2020 PANINI PRIZM RED CRACKED ICE ROOKIE RC #343 JALEN HURTS EAGLES', '2020-panini-prizm-jalen-hurts-343-red-ice', 'Raw'],
   ['Panini Prizm 2020 Justin Herbert RC Rookie Variation Negative SP #325 Chargers', '2020-panini-prizm-justin-herbert-325-negative-variation', 'Raw'],
   ['2020 JOE BURROW Rated Rookie PSA 9 Silver Holo Prizm Optic Cincinnati Bengals RC', '2020-donruss-optic-joe-burrow-151-holo', 'PSA 9'],
@@ -80,7 +88,7 @@ test('one eBay sale reported by two feeds counts once; a likely sale is upgraded
 });
 
 test('loose numbers that could mean something still go to review', () => {
-  for (const t of ['2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders',
+  for (const t of ['Playoff 2000 Contenders Tom Brady Reprinted Rookie Ticket #144 Auto', '2012 Prizm Andrew Luck #203 Rookie RC - SP Variation + Base RC', '2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders',
     'Panini 2020 Prizm Justin Herbert SP Rookie PSA 10 Chargers #325', '2020 Panini Donruss Optic Joe Burrow #151 Rated Rookie Prizm', 'JUSTIN HERBERT 2020 Panini Prizm #325 ROOKIE SP Black/White PSA 9 Mint', '2020 Donruss Optic Preview Pink Joe Burrow Rated Rookie RC #P301 PSA 9'])
     assert.equal(ing.match(t).cardId, undefined, t);
 });
