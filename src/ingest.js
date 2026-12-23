@@ -1,11 +1,12 @@
 // The single door into the database for every marketplace, shop and file.
 import { parseTitle } from './parse-title.js';
 import { addCard, getSet } from './db.js';
+import { EARLY } from './early-players.js';
 
 export function makeIngest(db) {
-  const index = new Map();
+  const index = new Map(), modern = new Map();
   for (const p of db.prepare("SELECT id,key,first,last,pos,team FROM players WHERE sport='football'").all())
-    (index.get(p.key) ?? index.set(p.key, []).get(p.key)).push(p);
+    for (const m of p.id.startsWith(EARLY) ? [index] : [index, modern]) (m.get(p.key) ?? m.set(p.key, []).get(p.key)).push(p);
 
   const q = {
     cards: db.prepare('SELECT * FROM cards WHERE player_id=? AND set_id=? AND insert_name=? AND auto=? AND relic=?'),
@@ -20,7 +21,7 @@ export function makeIngest(db) {
   };
 
   function pickPlayer(p) {
-    let c = index.get(p.player) || [];
+    let c = p.names.get(p.player) || [];
     // College products can come out the year before the first NFL season.
     c = c.filter((x) => !x.first || p.year >= x.first - 1);
     if (p.rookie && c.length > 1) { const r = c.filter((x) => Math.abs(x.first - p.year) <= 1); if (r.length) c = r; }
@@ -30,7 +31,10 @@ export function makeIngest(db) {
 
   /** Returns {cardId, grade} or {reason}. Never guesses. */
   function match(title) {
-    const p = parseTitle(title, index);
+    let p = Object.assign(parseTitle(title, index), { names: index });
+    // Thousands of early players share names with later ones, and "Red Davis" also sits inside "Red Davis Mills".
+    // They all retired by 1973, so a newer card is read without them.
+    if (p.year > 1974) p = Object.assign(parseTitle(title, modern), { names: modern });
     if (p.reject) return { reason: p.reject, drop: true };
     if (!p.player) return { reason: 'no known player in the title' };
     if (!p.year || !p.product) return { reason: 'year or set missing' };

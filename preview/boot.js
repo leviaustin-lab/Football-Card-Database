@@ -48,7 +48,7 @@ async function history(slugs, days) {
 }
 let names;
 function match(texts) {
-  if (!names) { names = new Map(); for (const p of players) names.set(p.key, (names.get(p.key) || 0) + 1); }
+  if (!names) { names = new Map(); for (const p of players) if (p.last > 1973 || p.cards) names.set(p.key, (names.get(p.key) || 0) + 1); }
   return texts.map((t) => findCard(t, names, () => cards));
 }
 setApi({ history, match: async (texts) => match(texts), search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => (s ? `#${k}-${s}` : `#${k}`), submit: (q) => draw('search', { q, ...search(q, 40) }) });
