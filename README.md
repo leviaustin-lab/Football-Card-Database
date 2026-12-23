@@ -35,6 +35,12 @@ They are separate files and never mix. Live starts empty and shows no price unti
 
 Titles the site can't place with certainty are never guessed at. See them with `npm run review`.
 
+## My collection
+
+Open a card, choose **Add to my collection**, and enter the grade, how many, and what you paid. The **My collection** page shows what each card cost, its market price now, and your gain or loss.
+
+It is saved in your browser only, so it does not follow you to another device. The server is asked for the prices of those cards, but never told what you paid. Use **Download a copy** and **Load a copy** on that page to back it up or move it. In the demo the values are made up, like every other demo price.
+
 ## Commands
 
 | Command | What it does |
@@ -76,6 +82,7 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `src/ingest.js` | The one door into the database |
 | `src/sources/` | One file per marketplace |
 | `src/catalog.js` | Sets, parallels, starter cards |
+| `public/collection.js` | Cards you own: saving, totals, backup |
 | `public/views.js`, `style.css`, `chart.js` | How it looks |
 | `src/server.js`, `src/queries.js` | Pages and their data |
 

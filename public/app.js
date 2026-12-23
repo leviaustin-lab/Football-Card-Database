@@ -1,4 +1,5 @@
-import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade } from './views.js';
+import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm } from './views.js';
+import { owned, valued, readMoney, readDate, toBackup, fromBackup } from './collection.js';
 import { flagSales } from './pricing.js';
 import { drawChart } from './chart.js';
 
@@ -6,7 +7,7 @@ import { drawChart } from './chart.js';
 let api = {
   search: (q) => fetch('/api/search?q=' + encodeURIComponent(q)).then((r) => r.json()),
   cards: (slugs) => fetch('/api/cards?slugs=' + slugs.join(',')).then((r) => r.json()),
-  url: (kind, slug) => `/${kind}/${slug}`,
+  url: (kind, slug) => (slug ? `/${kind}/${slug}` : `/${kind}`),
 };
 export const setApi = (a) => { api = a; };
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -41,6 +42,27 @@ function searchBox(form) {
   form.addEventListener('submit', (e) => { close(); n++; if (!input.value.trim()) e.preventDefault(); else if (api.submit) { e.preventDefault(); api.submit(input.value.trim()); } });
 }
 
+/** Opens the add or edit form, then calls done() if anything was saved. */
+function editOwned(entry, isNew, done) {
+  const box = document.createElement('dialog'); box.className = 'own'; box.innerHTML = ownForm(entry, isNew); document.body.append(box);
+  const form = $('form', box), fail = (m) => { $('#ownerror', box).textContent = m; }, finish = (ok) => { if (!ok) return fail('This browser blocks saving.'); box.close(); done(); };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements, paid = readMoney(f.paid.value);
+    if (paid === undefined) { fail('Enter the price as a number, such as 45 or 45.50.'); f.paid.focus(); return; }
+    finish(owned.save({ ...entry, grade: f.grade.value, qty: +f.qty.value, paid, bought: readDate(f.bought.value) }));
+  });
+  $('[data-act=cancel]', box).onclick = () => box.close();
+  const rm = $('[data-act=remove]', box); if (rm) rm.onclick = () => { if (rm.dataset.sure) finish(owned.remove(entry.id)); else { rm.dataset.sure = '1'; rm.textContent = 'Yes, remove it'; } };
+  box.addEventListener('close', () => box.remove()); box.showModal();
+}
+/** Asks in small batches, because the server takes a limited number of cards at once. */
+async function cardsFor(slugs) {
+  const all = [...new Set(slugs)], out = [];
+  for (let i = 0; i < all.length; i += 50) out.push(...await api.cards(all.slice(i, i + 50)));
+  return out;
+}
+
 let resize;
 const pages = {
   card(d) {
@@ -59,12 +81,28 @@ const pages = {
     resize = new ResizeObserver(() => { const n = $('#panel')?.clientWidth; if (n && n !== w) { w = n; chart(); } }); resize.observe($('#panel'));
     const btn = $('#watchbtn'), paint = () => { const on = watch.get().includes(d.card.slug); btn.setAttribute('aria-pressed', on); btn.textContent = on ? 'Watching' : 'Watch this card'; };
     btn.onclick = () => { const w = watch.get(), on = w.includes(d.card.slug); if (!watch.set(on ? w.filter((s) => s !== d.card.slug) : [...w, d.card.slug])) btn.textContent = 'This browser blocks saving'; else paint(); }; paint();
+    const count = () => { const n = owned.get().filter((e) => e.slug === d.card.slug).reduce((a, e) => a + e.qty, 0); $('#ownnote').innerHTML = n ? `You own ${n}. <a href="${esc(api.url('collection'))}">See my collection</a>` : ''; };
+    $('#ownbtn').onclick = () => editOwned({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, qty: 1, paid: null, bought: null }, true, count); count();
   },
   movers(d) { const go = () => { $('#list').innerHTML = moverRows(d.rows, $('[name=period]:checked').value, $('[name=dir]:checked').value, +$('#min').value); }; $$('.bar input,.bar select').forEach((x) => { x.onchange = go; }); go(); },
   player(d) {
     if (!d.cards.length) return;
     const v = (id) => $('#' + id).value, go = () => { $('#list').innerHTML = cardGrid(d.cards.filter((c) => (!v('fyear') || c.year === +v('fyear')) && (!v('fproduct') || c.product === v('fproduct')) && (!v('fparallel') || c.parallel === v('fparallel')) && (!$('#frc').checked || c.rc) && (!$('#fau').checked || c.auto)), v('fsort')); };
     $$('.bar input,.bar select').forEach((x) => { x.onchange = go; }); go();
+  },
+  async collection(d) {
+    const show = async () => {
+      const mine = owned.get(); let cards = [];
+      try { cards = await cardsFor(mine.map((e) => e.slug)); } catch { if ($('#owned')) $('#owned').innerHTML = '<p>Prices could not load. Your cards are still saved. Check your connection and reload.</p>'; return; }
+      const box = $('#owned'); if (!box) return;
+      box.innerHTML = collectionRows(valued(mine, cards), d.mode);
+      $$('[data-edit]', box).forEach((b) => { b.onclick = () => editOwned(mine.find((e) => e.id === b.dataset.edit), false, show); });
+    };
+    const note = (t) => { $('#backupnote').textContent = t; }, file = $('#restorefile');
+    $('#backup').onclick = () => { const mine = owned.get(); if (!mine.length) return note('There are no cards to download yet.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toBackup(mine)], { type: 'application/json' })); a.download = 'my-card-collection.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); note('Copy downloaded.'); };
+    $('#restore').onclick = () => file.click();
+    file.onchange = async () => { const f = file.files[0]; if (!f) return; const r = fromBackup(await f.text(), owned.get()); file.value = ''; if (!r) return note('That file is not a collection copy from this site.'); if (!owned.set(r.all)) return note('This browser blocks saving.'); note(r.added ? `Added ${r.added} ${r.added === 1 ? 'entry' : 'entries'}.` : 'Everything in that copy is already here.'); show(); };
+    await show();
   },
   async watchlist() { const s = watch.get(); if (s.length) { const c = await api.cards(s); if (c.length && $('#watch')) $('#watch').innerHTML = cardGrid(c, 'price'); } },
 };
