@@ -1,6 +1,7 @@
 // Page templates. Plain functions from data to HTML, used by the server and by the browser.
 import { TEAMS } from './teams.js';
 import { liveLinks, cardQuery } from './links.js';
+import { GRADES, dateField, totals } from './collection.js';
 
 export const SITE = 'Waxline';
 let link = (kind, slug) => (kind === 'home' ? '/' : slug ? `/${kind}/${slug}` : `/${kind}`);
@@ -52,7 +53,7 @@ export function sparkline(v, label = 'Price trend') {
 }
 
 const search = (big, id) => `<form class="search${big ? ' wide' : ''}" action="${link('search')}" role="search"><input id="${id}" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Player, set, year or card number" aria-label="Search players and cards" role="combobox" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list"><button>Search</button><div class="drop" id="${id}-list" role="listbox" hidden></div></form>`;
-const NAV = [['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist']];
+const NAV = [['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist'], ['collection', 'My collection']];
 export function frame(page, main, d) {
   return `<a class="skip" href="#main">Skip to content</a>${d.mode === 'demo' ? '<p class="sample"><b>Sample data.</b> The players and cards are real. Every price, sale and listing here is made up until a live feed is connected.</p>' : ''}
 <header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
@@ -93,11 +94,14 @@ ${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'car
     return `<section class="wrap page"><h1>Sets</h1><p class="lede">Sets with at least one tracked card.</p>${[...by].map(([y, rs]) => `<div class="year"><h2>${y}</h2><ul>${rs.map((r) => `<li><a href="${link('set', r.slug)}">${esc(r.product)}</a> <small>${r.cards} ${r.cards === 1 ? 'card' : 'cards'}</small></li>`).join('')}</ul></div>`).join('')}</section>`; },
   set: (d) => `<section class="wrap page"><h1>${esc(`${d.set.year} ${d.set.product}`)}</h1><p class="lede">${d.cards.length} tracked ${d.cards.length === 1 ? 'card' : 'cards'} from this set.</p>${cardGrid(d.cards, 'number')}</section>`,
   watchlist: () => `<section class="wrap page"><h1>Watchlist</h1><p class="lede">Saved in this browser only.</p><div id="watch">${empty('Nothing saved yet', 'Open a card and choose Watch this card.')}</div></section>`,
+  collection: () => `<section class="wrap page"><h1>My collection</h1><p class="lede">The cards you own, what you paid, and what they sell for now. Your list and what you paid are saved in this browser only.</p><div id="owned">${collectionRows([])}</div>
+<h2>Add a card</h2><p>Find the card, open its page and choose Add to my collection.</p>${search(true, 'cq')}
+<h2>Backup</h2><p>Clearing your browser's data also clears your collection. Download a copy to keep it safe or move it to another device.</p><p class="acts"><button class="btn" id="backup">Download a copy</button><button class="btn" id="restore">Load a copy</button><input type="file" id="restorefile" accept=".json,application/json" aria-label="Collection copy to load" hidden></p><p id="backupnote" role="status"></p></section>`,
   search: (d) => `<section class="wrap page"><h1>Results for “${esc(d.q)}”</h1>${d.players.length ? `<h2>Players</h2><ul class="names">${d.players.map((p) => `<li><a href="${link('player', p.slug)}">${esc(p.name)}</a> <small>${esc([p.pos, years(p), p.cards ? `${p.cards} cards` : ''].filter(Boolean).join(', '))}</small></li>`).join('')}</ul>` : ''}${d.cards.length ? `<h2>Cards</h2>${cardGrid(d.cards)}` : ''}${d.players.length || d.cards.length ? '' : empty('No match', 'Check the spelling, or try just the last name.')}${d.q ? `<h2>Search live marketplaces</h2>${live(d.q)}` : ''}</section>`,
   card(d) {
     const c = d.card, g = [...d.grades].sort((a, b) => gradeSort(a.grade, b.grade)), main = mainGrade(d.grades)?.grade ?? 'Raw';
     return `<section class="band" style="--team:${team(c.team)[0]}"><div class="wrap"><p><a href="${link('player', c.player)}">${esc(c.name)}</a> / <a href="${link('set', c.set)}">${esc(`${c.year} ${c.product}`)}</a></p><h1>${esc(cardName(c))}</h1><p class="chips"><span>${esc(version(c))}</span>${c.rc ? '<span>Rookie card</span>' : ''}${c.run ? `<span>${c.run} made</span>` : ''}${c.verified ? '' : '<span>Added from a listing, not yet checked</span>'}</p></div></section>
-<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button></aside><div>
+<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button><button class="btn" id="ownbtn">Add to my collection</button><p id="ownnote" role="status"></p></aside><div>
 ${g.length ? `<div class="grades" role="group" aria-label="Grade">${g.map((x) => `<button data-grade="${esc(x.grade)}" aria-pressed="${x.grade === main}"><span>${esc(x.grade)}</span><b>${money(x.price)}</b></button>`).join('')}</div>` : ''}<div id="panel">${panel(d, main)}</div></div></section>
 ${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards</h2>${cardGrid(d.siblings)}</section>` : ''}`;
   },
@@ -122,6 +126,29 @@ export function cardGrid(cards, sort) {
   const list = s ? [...cards].sort(s) : cards;
   return list.length ? `<div class="cards">${list.map((c) => { const g = top(c), raw = c.grades.find((x) => x.grade === 'Raw');
     return `<a class="tile" href="${link('card', c.slug)}">${art(c)}<b>${esc(`${c.year} ${c.product}`)}${c.number ? ' #' + esc(c.number) : ''}</b><small>${esc(c.name)} · ${esc(version(c))}</small>${g ? `<span class="row"><span>${esc(g.grade)}</span><strong>${money(g.price)}</strong></span>${raw && raw !== g ? `<span class="row"><span>Raw</span><span>${money(raw.price)}</span></span>` : ''}<span class="row"><span>30 days</span>${change(g.chg30)}</span>` : '<span class="row"><span>No sales yet</span></span>'}</a>`; }).join('')}</div>` : empty('No cards match', 'Clear a filter to see more.');
+}
+
+const gainText = (c, p) => (c == null ? '<span class="flat">–</span>' : c === 0 ? '<span class="flat">$0.00</span>' : `<span class="${c > 0 ? 'up' : 'down'}"><i aria-hidden="true">${c > 0 ? '▲' : '▼'}</i><span class="sr">${c > 0 ? 'up' : 'down'} </span>${money(Math.abs(c))}${p == null ? '' : ` (${pct(p)})`}</span>`);
+const cardsN = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'card' : 'cards'}`;
+/** The totals and table on the collection page. rows come from valued(). */
+export function collectionRows(rows, mode) {
+  if (!rows.length) return empty('No cards yet', 'Search for a card you own below to add the first one.');
+  const t = totals(rows), sample = mode === 'demo' ? 'Sample value' : 'Value now';
+  const left = [t.noValue ? `${cardsN(t.noValue)} with no market price yet` : '', t.noCost ? `${cardsN(t.noCost)} with no price paid` : ''].filter(Boolean);
+  return `<div class="read own"><div><p>${sample}</p><strong class="big">${money(t.value)}</strong></div><dl><div><dt>Cards</dt><dd>${t.qty.toLocaleString('en-US')}</dd></div><div><dt>You paid</dt><dd>${money(t.cost)}</dd></div><div><dt>Gain or loss</dt><dd>${gainText(t.gain, t.pct)}</dd></div></dl></div>
+${left.length ? `<p class="src">Gain or loss leaves out ${left.join(' and ')}.</p>` : ''}${mode === 'demo' ? '<p class="src">Values are made up until real prices are connected. What you paid is your own number.</p>' : ''}
+<div class="scroll"><table class="stack owned"><thead><tr><th>Card</th><th>Grade</th><th class="r">Quantity</th><th class="r">You paid</th><th class="r">${sample}</th><th class="r">Gain or loss</th><th><span class="sr">Change</span></th></tr></thead><tbody>${rows.map((r) => { const c = r.card, each = (v) => (r.qty > 1 && v != null ? `<small>${money(v / r.qty)} each</small>` : '');
+    return `<tr><th scope="row">${c ? `<a href="${link('card', c.slug)}">${art(c)}<span>${esc(cardName(c))}<small>${esc(version(c))}</small></span></a>` : `<span>${esc(r.label)}<small>Not in the card list right now</small></span>`}</th><td>${esc(r.grade)}</td><td class="r">${r.qty}</td><td class="r">${r.cost == null ? 'not entered' : money(r.cost)}${each(r.cost)}${r.bought == null ? '' : `<small>${day(r.bought)}</small>`}</td><td class="r">${r.value == null ? 'no price yet' : `<b>${money(r.value)}</b>${each(r.value)}${r.confidence === 'low' ? '<small>low confidence</small>' : ''}`}</td><td class="r">${gainText(r.gain, r.cost ? r.gain / r.cost : null)}</td><td class="r"><button class="btn" data-edit="${esc(r.id)}" aria-label="Edit ${esc(r.label)}, ${esc(r.grade)}">Edit</button></td></tr>`; }).join('')}</tbody></table></div>`;
+}
+/** The form for adding or changing an owned card. */
+export function ownForm(e, isNew) {
+  const known = e.grade === 'Raw' || GRADES.some(([, gs]) => gs.includes(e.grade)), opt = (g, n = g) => `<option value="${esc(g)}"${g === e.grade ? ' selected' : ''}>${esc(n)}</option>`;
+  return `<form method="dialog"><h2>${isNew ? 'Add to my collection' : 'Edit card'}</h2><p>${esc(e.label)}</p>
+<label>Grade<select name="grade">${opt('Raw', 'Raw (not graded)')}${known ? '' : opt(e.grade)}${GRADES.map(([g, gs]) => `<optgroup label="${g}">${gs.map((x) => opt(x)).join('')}</optgroup>`).join('')}</select></label>
+<label>How many<input name="qty" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${e.qty}"></label>
+<label>Price paid for each, in US dollars<input name="paid" inputmode="decimal" autocomplete="off" aria-describedby="paidhint" value="${e.paid == null ? '' : (e.paid / 100).toFixed(2)}"><small id="paidhint">Include shipping and grading fees. Leave blank if you don't know.</small></label>
+<label>Date bought (optional)<input name="bought" type="date" value="${dateField(e.bought)}"></label>
+<p class="down" role="alert" id="ownerror"></p><p class="acts"><button class="btn solid" value="save">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${isNew ? '' : '<button class="btn" type="button" data-act="remove">Remove from collection</button>'}</p></form>`;
 }
 
 /** Everything on a card page that depends on the chosen grade. */
@@ -150,6 +177,6 @@ export function salesRows(d, grade, limit) {
 }
 export const views = V;
 export function pageTitle(page, d) {
-  const t = { home: 'Football card prices', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
+  const t = { home: 'Football card prices', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
   return `${t ?? (page === 'player' ? `${d.player.name} cards` : page === 'set' ? `${d.set.year} ${d.set.product}` : `${cardName(d.card)} ${version(d.card)}`)} · ${SITE}`;
 }

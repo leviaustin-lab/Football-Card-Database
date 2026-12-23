@@ -45,6 +45,7 @@ export function makeQueries(db) {
     deals: () => ({ ...base(), rows: deals(200) }),
     about: () => ({ ...base(), coverage: coverage() }),
     watchlist: () => base(),
+    collection: () => base(),
     players(letter = 'a') {
       letter = /^[a-z]$/.test(letter) ? letter : 'a';
       // Listed by last name; Jr, III and so on are already gone from the key.

@@ -23,7 +23,7 @@ async function show() {
   let page = kind, d = null;
   try {
     if (['home', 'movers', 'deals', 'sets', 'about'].includes(kind)) d = await once(kind + '.json');
-    else if (kind === 'watchlist') d = {};
+    else if (kind === 'watchlist' || kind === 'collection') d = {};
     else if (kind === 'card' && where[slug] != null) d = (await once(`cards-${where[slug]}.json`)).find((x) => x.card.slug === slug);
     else if (kind === 'player') { const p = players.find((x) => x.slug === slug); if (p) d = { player: p, cards: cards.filter((c) => c.player === slug) }; }
     else if (kind === 'set') { const cs = cards.filter((c) => c.set === slug); if (cs.length) d = { set: cs[0], cards: cs }; }
@@ -36,7 +36,7 @@ function draw(page, d) {
   document.getElementById('app').innerHTML = frame(page, views[page](d), d);
   document.title = pageTitle(page, d); scrollTo(0, 0); start(page, d);
 }
-setApi({ search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => `#${k}-${s}`, submit: (q) => draw('search', { q, ...search(q, 40) }) });
+setApi({ search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => (s ? `#${k}-${s}` : `#${k}`), submit: (q) => draw('search', { q, ...search(q, 40) }) });
 
 const base = await load('index.json');
 ({ cards, where, mode } = base);

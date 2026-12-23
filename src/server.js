@@ -50,7 +50,7 @@ export function makeServer(db) {
         return send(404, 'application/json', '{"error":"not found"}');
       }
       if (kind === '') return page('home', cached('home', () => q.home()));
-      if (['movers', 'deals', 'sets', 'about', 'watchlist'].includes(kind) && !slug) return page(kind, cached(kind, () => q[kind]()));
+      if (['movers', 'deals', 'sets', 'about', 'watchlist', 'collection'].includes(kind) && !slug) return page(kind, cached(kind, () => q[kind]()));
       if (kind === 'players') return page('players', q.players(slug));
       if (['player', 'set', 'card'].includes(kind) && slug) return page(kind, q[kind](slug));
       if (kind === 'search') return page('search', { mode: getMeta(db, 'mode'), q: text, ...q.search(text, 40) });
