@@ -66,12 +66,15 @@ async function cardsFor(slugs) {
 let resize;
 const pages = {
   card(d) {
-    let grade = mainGrade(d.grades)?.grade ?? 'Raw'; const opt = { range: 365, view: 'price' };
+    let grade = mainGrade(d.grades)?.grade ?? 'Raw'; const opt = { range: 365, view: 'price' }; let picked = false;
+    // Open on the shortest range that holds every sale of this grade, so a new card's chart is not mostly empty.
+    const fit = () => { const first = d.sales[grade]?.[0]?.[0]; opt.range = [30, 90, 180].find((n) => first && Date.now() - first < n * 864e5) ?? 365; };
     const chart = () => { const b = $('#chart'); if (b) drawChart(b, d, grade, opt); };
     const draw = () => {
+      if (!picked) fit();
       $('#panel').innerHTML = panel(d, grade); $('#art').innerHTML = art(d.card, grade);
       $$('.grades button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.grade === grade));
-      $$('[name=range]').forEach((r) => { r.checked = +r.value === opt.range; r.onchange = () => { opt.range = +r.value; chart(); }; });
+      $$('[name=range]').forEach((r) => { r.checked = +r.value === opt.range; r.onchange = () => { opt.range = +r.value; picked = true; chart(); }; });
       $$('[name=view]').forEach((r) => { r.checked = r.value === opt.view; r.onchange = () => { opt.view = r.value; chart(); }; });
       const more = $('#moresales'); if (more) more.onclick = () => { $('#salesrows').innerHTML = salesRows(d, grade, 1e9); more.remove(); };
       chart();
