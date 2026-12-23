@@ -55,6 +55,7 @@ It is saved in your browser only, so it does not follow you to another device. T
 | `npm run sync` | Pull from connected feeds once |
 | `npm run import -- file.csv` | Load sales or listings from a file |
 | `npm run review` | Titles waiting for a person |
+| `npm run rematch` | Read every stored sale title again, after improving the title reader. Uses no searches |
 | `npm run players:update` | Refresh the NFL player list |
 | `npm run demo:reset` | Rebuild the demo |
 | `npm run backtest` | Check the price engine on simulated markets |

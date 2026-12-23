@@ -9,6 +9,12 @@ const ing = makeIngest(db);
 const slug = (id) => db.prepare('SELECT slug FROM cards WHERE id=?').get(id)?.slug;
 
 const HITS = [
+  ['2020 PANINI PRIZM RED CRACKED ICE ROOKIE RC #343 JALEN HURTS EAGLES', '2020-panini-prizm-jalen-hurts-343-red-ice', 'Raw'],
+  ['Panini Prizm 2020 Justin Herbert RC Rookie Variation Negative SP #325 Chargers', '2020-panini-prizm-justin-herbert-325-negative-variation', 'Raw'],
+  ['2020 JOE BURROW Rated Rookie PSA 9 Silver Holo Prizm Optic Cincinnati Bengals RC', '2020-donruss-optic-joe-burrow-151-holo', 'PSA 9'],
+  ['2020 Justin Herbert Optic Blue Scope Prizm Rookie PSA 9 #153 PSA 9 Chargers', '2020-donruss-optic-justin-herbert-153-blue-scope', 'PSA 9'],
+  ["2021 Panini Prizm - Ja'Marr Chase Rookie RC #337 Jamarr Bengals PSA 9", '2021-panini-prizm-jamarr-chase-337', 'PSA 9'],
+  ['2021 Panini Prizm 331 Trevor Lawrence Rookie Light Blue PSA 10', '2021-panini-prizm-trevor-lawrence-331-light-blue', 'PSA 10'],
   ['2024 Prizm Jayden Daniels NEON GREEN PULSAR PRIZM RC RARE SP PSA 9 MINT', '2024-panini-prizm-jayden-daniels-347-neon-green-pulsar', 'PSA 9'],
   ['JAYDEN DANIELS 2024 PANINI PRIZM FOOTBALL SILVER ROOKIE RC COMMANDERS Q6646', '2024-panini-prizm-jayden-daniels-347-silver', 'Raw'],
   ['121354367 Jayden Daniels 2024 Panini Prizm #347 Silver Rookie RC PSA 8', '2024-panini-prizm-jayden-daniels-347-silver', 'PSA 8'],
@@ -74,7 +80,8 @@ test('one eBay sale reported by two feeds counts once; a likely sale is upgraded
 });
 
 test('loose numbers that could mean something still go to review', () => {
-  for (const t of ['2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders'])
+  for (const t of ['2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders',
+    'Panini 2020 Prizm Justin Herbert SP Rookie PSA 10 Chargers #325', '2020 Panini Donruss Optic Joe Burrow #151 Rated Rookie Prizm', 'JUSTIN HERBERT 2020 Panini Prizm #325 ROOKIE SP Black/White PSA 9 Mint', '2020 Donruss Optic Preview Pink Joe Burrow Rated Rookie RC #P301 PSA 9'])
     assert.equal(ing.match(t).cardId, undefined, t);
 });
 

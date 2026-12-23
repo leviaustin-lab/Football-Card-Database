@@ -10,6 +10,7 @@ export function makeIngest(db) {
   const q = {
     cards: db.prepare('SELECT * FROM cards WHERE player_id=? AND set_id=? AND insert_name=? AND auto=? AND relic=?'),
     all: db.prepare('SELECT * FROM cards WHERE player_id=? AND set_id=?'),
+    run: db.prepare('UPDATE cards SET print_run=? WHERE id=?'),
     review: db.prepare('INSERT INTO review(what,source,external_id,title,reason,payload,created) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING'),
     sale: db.prepare('INSERT INTO sales(card_id,grade,price,shipping,sold_at,source,kind,url,title,dedupe,status) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(dedupe) DO NOTHING'),
     upgrade: db.prepare("UPDATE sales SET status='confirmed',price=?,shipping=?,sold_at=? WHERE dedupe=? AND status='likely'"),
@@ -36,9 +37,11 @@ export function makeIngest(db) {
     if (!p.year || !p.product) return { reason: 'year or set missing' };
     const player = pickPlayer(p);
     if (!player) return { reason: 'several players share this name' };
-    if (p.unknown.length) return { reason: `words not understood: ${p.unknown.join(' ')}` };
     const set = getSet(db, p.year, p.product);
     let options = q.cards.all(player.id, set.id, p.insert, +p.auto, +p.relic);
+    // "Prizm 331 Trevor Lawrence": a bare number that is exactly his card number in this set.
+    if (!p.number && p.unknown.length === 1 && options.some((c) => c.verified && c.number === p.unknown[0])) p.number = p.unknown.pop();
+    if (p.unknown.length) return { reason: `words not understood: ${p.unknown.join(' ')}` };
     // Some cards are only ever signed (rookie tickets); a title that leaves "auto" out still means that card.
     if (!options.length && !p.insert) {
       const all = q.all.all(player.id, set.id);
@@ -51,7 +54,9 @@ export function makeIngest(db) {
     if (hit.length === 1) {
       const c = hit[0];
       // A "/25" on something we think is unnumbered (or numbered differently) is some other parallel.
-      if (p.printRun && p.printRun !== c.print_run) return { reason: `print run /${p.printRun} does not match` };
+      // A card first added from a title without the number learns it from the next one.
+      if (p.printRun && c.print_run == null && !c.verified && c.parallel !== 'Base') q.run.run(p.printRun, c.id);
+      else if (p.printRun && p.printRun !== c.print_run) return { reason: `print run /${p.printRun} does not match` };
       return { cardId: c.id, grade: p.grade };
     }
     const number = p.number || (new Set(options.map((c) => c.number)).size === 1 ? options[0].number : '');

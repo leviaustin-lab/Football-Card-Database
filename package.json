@@ -11,6 +11,7 @@
     "demo:reset": "node --disable-warning=ExperimentalWarning scripts/demo.js",
     "sync": "node --disable-warning=ExperimentalWarning scripts/sync.js",
     "import": "node --disable-warning=ExperimentalWarning scripts/import.js",
+    "rematch": "node --disable-warning=ExperimentalWarning scripts/rematch.js",
     "review": "node --disable-warning=ExperimentalWarning scripts/review.js",
     "players:update": "node scripts/update-players.js",
     "preview": "node --disable-warning=ExperimentalWarning scripts/preview.js",

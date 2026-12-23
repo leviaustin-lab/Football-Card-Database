@@ -79,3 +79,15 @@ test('hitting the limit keeps what was already read; a bad key says so', async (
   assert.match(out.stopped, /carry on/); assert.equal(x.db.prepare('SELECT count(*) n FROM comps_pulls').get().n, 3);
   await assert.rejects(compsapi.sync({ ...x, touched: new Set(), fetchFn: async () => reply({}, 401) }), /key/);
 });
+test('rematch keeps every sale, the same prices and anything placed by hand', async () => {
+  const { rematch } = await import('../scripts/rematch.js');
+  const x = fresh(), at = now - DAY, sale = (id, title, more) => x.ingest.sale({ source: 'ebay', externalId: String(id), title, price: 12.34, shipping: 1.5, soldAt: at, ...more });
+  sale(300000000001, '2020 Panini Prizm Blue Wave Prizm Jalen Hurts #343'); sale(300000000002, '2020 Panini Prizm Jalen Hurts #343 Blue Wave Prizm /199');
+  sale(300000000003, '1986 Topps Jerry Rice #161', { statedGrade: 'PSA 8' }); sale(300000000004, '2020 Panini Prizm Jalen Hurts #343 zorb');
+  assert.equal(x.db.prepare("SELECT print_run FROM cards WHERE parallel='Blue Wave'").get().print_run, 199);
+  const hand = x.db.prepare('SELECT * FROM review').get();
+  x.ingest.sale({ ...JSON.parse(hand.payload), cardId: 1, grade: 'Raw' }); x.db.prepare('UPDATE review SET done=1').run();
+  const all = () => x.db.prepare('SELECT s.dedupe,c.slug,s.grade,s.price,s.shipping,s.sold_at,s.kind FROM sales s JOIN cards c ON c.id=s.card_id ORDER BY 1').all();
+  const before = all(); assert.equal(before.length, 4);
+  rematch(x.db); assert.deepEqual(all(), before);
+});
