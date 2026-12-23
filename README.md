@@ -1,1 +1,82 @@
-# Football-Card-Database
+# Waxline
+
+Football card prices: search any player, pick the exact card and grade, see the market price, its history, and what is for sale now. ("Waxline" is a working name. Change it in one place: `SITE` in `public/views.js`.)
+
+## See it on your computer
+
+1. Install Node.js 22 or newer from [nodejs.org](https://nodejs.org) (the "LTS" button).
+2. On this GitHub page click **Code**, then **Download ZIP**, and unzip it. Or use [GitHub Desktop](https://desktop.github.com): **File > Clone repository**.
+3. Open a terminal in that folder and run:
+
+```bash
+npm start
+```
+
+4. Open http://localhost:3000. There is nothing else to install.
+
+This is the **demo**: real players and cards, made-up prices, with a yellow banner saying so.
+
+## Demo and live
+
+| | Demo | Live |
+|---|---|---|
+| Start with | `npm start` | `npm run live` |
+| Prices | Made up | Only real sales you feed it |
+| Database file | `data/demo.db` | `data/live.db` |
+
+They are separate files and never mix. Live starts empty and shows no price until it has real sales.
+
+## Getting real data in
+
+- **eBay listings (free key).** Make a developer account at developer.ebay.com, copy `.env.example` to `.env`, paste in the two keys, run `npm run live`. It has only been tested against sample responses so far, so watch the first run.
+- **eBay sold prices.** Need eBay's approval. Their agreement limits building price averages from eBay data and mixing it with other sites' data. Leave `EBAY_RECORD_SALES=0` until they say yes, or buy the data from a licensed provider. Losing the key would hurt the site far more than waiting.
+- **Card shops on Shopify (free).** Ask the shop, then copy `shops.example.json` to `shops.json`, add their address and set `"agreed": true`.
+- **Any spreadsheet (free).** Save it as CSV with the columns in `imports/example.csv`, then `npm run import -- imports/your-file.csv`. Loading the same file twice is safe.
+
+Titles the site can't place with certainty are never guessed at. See them with `npm run review`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm start` | Demo site |
+| `npm run live` | Live site, and pulls from connected feeds on a timer |
+| `npm run sync` | Pull from connected feeds once |
+| `npm run import -- file.csv` | Load sales or listings from a file |
+| `npm run review` | Titles waiting for a person |
+| `npm run players:update` | Refresh the NFL player list |
+| `npm run demo:reset` | Rebuild the demo |
+| `npm run backtest` | Check the price engine on simulated markets |
+| `npm test` | Run every test |
+
+## Working on it together
+
+`main` is the good copy. Nobody edits it directly.
+
+1. In GitHub Desktop, pull the latest `main`, then make a **new branch** named after what you're doing.
+2. Make changes, write one line saying what changed, **Commit**, then **Push**.
+3. Click **Create pull request**. The tests run by themselves.
+4. The other person looks and clicks **Merge**.
+
+Never commit `.env`. It holds your keys, and this repository is public.
+
+## What is in here and what is missing
+
+- **Players:** 26,500 from the free nflverse list (1974 to today) plus a hand-picked set of earlier legends. Most players whose careers ended before 1974 are missing.
+- **Cards:** a starter catalog of 154 well-known cards. The catalog grows by itself as listings and sales come in; those cards are marked "not yet checked". A complete list of every card ever printed needs a licensed checklist.
+- **Buying and selling on the site itself** is not built.
+- **Before launch:** check the nflverse terms for commercial use, get permission for any real card photos, and move the database to a host with backups.
+
+## Map of the code
+
+| Where | What |
+|---|---|
+| `public/pricing.js` | The price engine |
+| `src/parse-title.js` | Reads marketplace titles |
+| `src/ingest.js` | The one door into the database |
+| `src/sources/` | One file per marketplace |
+| `src/catalog.js` | Sets, parallels, starter cards |
+| `public/views.js`, `style.css`, `chart.js` | How it looks |
+| `src/server.js`, `src/queries.js` | Pages and their data |
+
+Player data: [nflverse](https://github.com/nflverse/nflverse-data).
