@@ -44,7 +44,7 @@ export const PRODUCTS = [
   ['Crown Royale', 'Panini', ['panini crown royale', 'crown royale']],
   ['Rookies & Stars', 'Panini', ['panini rookies and stars', 'panini rookies stars', 'rookies and stars', 'rookies stars']],
   ['Score', 'Score', ['panini score', 'score']],
-  ['Score Supplemental', 'Score', ['score supplemental']],
+  ['Score Supplemental', 'Score', ['score supplemental', 'score rookie and traded', 'score traded']],
   ['Topps Chrome', 'Topps', ['topps chrome']],
   ['Topps Cosmic Chrome', 'Topps', ['topps cosmic chrome', 'cosmic chrome']],
   ['Topps Finest', 'Topps', ['topps finest', 'finest']],
@@ -104,7 +104,7 @@ export const KEY_CARDS = `
 1981|Topps|216|Joe Montana|SF|RC|140
 1982|Topps|434|Lawrence Taylor|NYG|RC|45
 1982|Topps|486|Ronnie Lott|SF|RC|28
-1983|Topps|38|Marcus Allen|LV|RC|15
+1983|Topps|294|Marcus Allen|LV|RC|15
 1984|Topps|63|John Elway|DEN|RC|55
 1984|Topps|123|Dan Marino|MIA|RC|60
 1984|Topps|280|Eric Dickerson|LA|RC|16
@@ -118,25 +118,25 @@ export const KEY_CARDS = `
 1989|Score|257|Barry Sanders|DET|RC|48
 1989|Score|246|Deion Sanders|ATL|RC|22
 1989|Score|270|Troy Aikman|DAL|RC|18
-1989|Score|86|Michael Irvin|DAL|RC|12
+1989|Score|18|Michael Irvin|DAL|RC|12
 1989|Topps Traded|83T|Barry Sanders|DET|RC|9
 1989|Topps Traded|30T|Deion Sanders|ATL|RC|7
 1989|Topps Traded|70T|Troy Aikman|DAL|RC|6
 1990|Score Supplemental|101T|Emmitt Smith|DAL|RC|28
 1991|Topps Stadium Club|94|Brett Favre|ATL|RC|14
 1991|Upper Deck|13|Brett Favre|ATL|RC|5
-1991|Topps|283|Brett Favre|ATL|RC|4
+1991|Fleer Ultra|283|Brett Favre|ATL|RC|4
 1998|Topps Chrome|165|Peyton Manning|IND|RC|75
 1998|Topps|360|Peyton Manning|IND|RC|12
 1998|Bowman Chrome|1|Peyton Manning|IND|RC|30
-1998|SP Authentic|14|Peyton Manning|IND|RC|340
+1998|SP Authentic|14|Peyton Manning|IND|RC|340|2000
 1998|Playoff Contenders|87|Peyton Manning|IND|RC,AU|2600
 1998|Topps Chrome|35|Randy Moss|MIN|RC|45
-1998|SP Authentic|18|Randy Moss|MIN|RC|190
+1998|SP Authentic|18|Randy Moss|MIN|RC|190|2000
 2000|Playoff Contenders|144|Tom Brady|NE|RC,AU|9500
 2000|Bowman Chrome|236|Tom Brady|NE|RC|900
 2000|Bowman|236|Tom Brady|NE|RC|260
-2000|SP Authentic|118|Tom Brady|NE|RC|2800
+2000|SP Authentic|118|Tom Brady|NE|RC|2800|1250
 2000|Score|316|Tom Brady|NE|RC|180
 2000|Upper Deck|254|Tom Brady|NE|RC|240
 2000|Skybox Impact|27|Tom Brady|NE|RC|130
@@ -146,9 +146,9 @@ export const KEY_CARDS = `
 2004|Topps Chrome|205|Eli Manning|NYG|RC|30
 2005|Topps Chrome|190|Aaron Rodgers|GB|RC|150
 2005|Topps|431|Aaron Rodgers|GB|RC|28
-2005|Bowman Chrome|221|Aaron Rodgers|GB|RC|60
-2005|Playoff Contenders|101|Aaron Rodgers|GB|RC,AU|1300
-2005|SP Authentic|252|Aaron Rodgers|GB|RC,AU|2100
+2005|Bowman Chrome|221|Aaron Rodgers|GB|RC,AU|2500|199
+2005|Playoff Contenders|101|Aaron Rodgers|GB|RC,AU|1300|530
+2005|SP Authentic|252|Aaron Rodgers|GB|RC,AU|2100|99
 2007|Topps Chrome|TC181|Adrian Peterson|MIN|RC|24
 2007|Topps Chrome|TC200|Calvin Johnson|DET|RC|26
 2009|Topps Chrome|TC210|Matthew Stafford|DET|RC|30
@@ -159,7 +159,7 @@ export const KEY_CARDS = `
 2017|Panini Prizm|269|Patrick Mahomes|KC|RC|165
 2017|Donruss Optic|177|Patrick Mahomes|KC|RC|120
 2017|Donruss|327|Patrick Mahomes|KC|RC|65
-2017|Panini Select|45|Patrick Mahomes|KC|RC|110
+2017|Panini Select|103|Patrick Mahomes|KC|RC|110
 2017|Panini Contenders|303|Patrick Mahomes|KC|RC,AU|3600
 2018|Panini Prizm|205|Josh Allen|BUF|RC|80
 2018|Panini Prizm|212|Lamar Jackson|BAL|RC|48
@@ -183,8 +183,8 @@ export const KEY_CARDS = `
 2024|Panini Prizm|301|Caleb Williams|CHI|RC|11
 2024|Panini Prizm|347|Jayden Daniels|WAS|RC|15
 `.trim().split('\n').map((l) => {
-  const [year, product, number, player, team, flags, price] = l.split('|');
-  return { year: +year, product, number, player, team, rookie: flags.includes('RC'), auto: flags.includes('AU'), sample: +price };
+  const [year, product, number, player, team, flags, price, run] = l.split('|');
+  return { year: +year, product, number, player, team, rookie: flags.includes('RC'), auto: flags.includes('AU'), sample: +price, run: +run || null };
 });
 
 /** Well-known parallels by product, from the first year given. [name, print run, sample price multiple] */

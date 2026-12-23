@@ -9,6 +9,15 @@ const ing = makeIngest(db);
 const slug = (id) => db.prepare('SELECT slug FROM cards WHERE id=?').get(id)?.slug;
 
 const HITS = [
+  ['1982 Topps LAWRENCE TAYLOR #434 NFC All Pro Rookie RC New York Giants', '1982-topps-lawrence-taylor-434', 'Raw'],
+  ['Topps 1984 Dan Marino Miami Dolphins Pro Bowl RC Base #123 Football Card', '1984-topps-dan-marino-123', 'Raw'],
+  ['1989 Score - 1989 Rookie Barry Sanders #257 (RC) PSA 7', '1989-score-barry-sanders-257', 'PSA 7'],
+  ['1990 Score Rookie & Traded Emmitt Smith RC #101T Cowboys', '1990-score-supplemental-emmitt-smith-101t', 'Raw'],
+  ['1991 Ultra #283 Brett Favre NEAR MINT/MINT Atlanta Falcons ROOKIE RC Packers', '1991-fleer-ultra-brett-favre-283', 'Raw'],
+  ['1998 SP Authentic Future Watch #14 Peyton Manning Colts RC Rookie /2000 BGS 10', '1998-sp-authentic-peyton-manning-14', 'BGS 10'],
+  ['1998 Topps Draft Picks #360 PEYTON MANNING Rookie RC Indianapolis Colts PSA 9', '1998-topps-peyton-manning-360', 'PSA 9'],
+  ['2005 BOWMAN CHROME AUTOGRAPH #221 AARON RODGERS RC #/199 PSA 8', '2005-bowman-chrome-aaron-rodgers-221-auto', 'PSA 8'],
+  ['1957 Topps John Unitas Rookie RC #138 PSA 6', '1957-topps-johnny-unitas-138', 'PSA 6'],
   ['2000 PLAYOFF CONTENDERS AUTOGRAPHED #144 TOM BRADY ROOKIE RC PSA 6 AUTO 10', '2000-playoff-contenders-tom-brady-144-auto', 'PSA 6'],
   ['2019 Panini Prizm: #301 Kyler Murray NM-MT OR BETTER', '2019-panini-prizm-kyler-murray-301', 'Raw'],
   ['2012 Panini Prizm Andrew Luck Turned Sideways #203 Colts RC Rookie PSA 10', '2012-panini-prizm-andrew-luck-203-turned-sideways', 'PSA 10'],

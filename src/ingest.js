@@ -7,6 +7,10 @@ export function makeIngest(db) {
   for (const p of db.prepare("SELECT id,key,first,last,pos,team FROM players WHERE sport='football'").all())
     (index.get(p.key) ?? index.set(p.key, []).get(p.key)).push(p);
 
+  // Names sellers use for legends whose cards are listed under another first name.
+  for (const [said, real] of [['john unitas', 'johnny unitas'], ['jimmy brown', 'jim brown'], ['brett farve', 'brett favre']])
+    if (!index.has(said) && index.has(real)) index.set(said, index.get(real));
+
   const q = {
     cards: db.prepare('SELECT * FROM cards WHERE player_id=? AND set_id=? AND insert_name=? AND auto=? AND relic=?'),
     all: db.prepare('SELECT * FROM cards WHERE player_id=? AND set_id=?'),
@@ -46,7 +50,7 @@ export function makeIngest(db) {
     // Some cards are only ever signed (rookie tickets); a title that leaves "auto" out still means that card.
     if (!options.length && !p.insert) {
       const all = q.all.all(player.id, set.id);
-      if (all.length && all.every((c) => c.auto) && p.number && all.some((c) => c.number.toUpperCase() === p.number)) options = all;
+      if (all.some((c) => c.verified) && all.filter((c) => c.verified).every((c) => c.auto) && p.number && all.some((c) => c.number.toUpperCase() === p.number)) options = all.filter((c) => c.verified);
     }
     const sameNumber = p.number ? options.filter((c) => c.number.toUpperCase() === p.number) : options;
     if (p.number && options.length && !sameNumber.length) return { reason: `card number ${p.number} does not match the known card` };

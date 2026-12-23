@@ -137,16 +137,19 @@ export function addCard(db, c) {
 
 export function loadKeyCards(db) {
   const find = db.prepare('SELECT id,first FROM players WHERE key=? ORDER BY abs(first-?) LIMIT 1');
-  const has = db.prepare('SELECT id FROM cards WHERE player_id=? AND set_id=? AND number=? AND parallel=?');
+  const has = db.prepare("SELECT id FROM cards WHERE player_id=? AND set_id=? AND number=? AND parallel=? AND auto=? AND relic=0 AND insert_name=''");
+  // A card first seen in a sale title becomes a checked card once it is on the list.
+  const confirm = db.prepare('UPDATE cards SET verified=1,print_run=coalesce(?,print_run) WHERE id=?');
   tx(db, () => {
     for (const k of KEY_CARDS) {
       const p = find.get(nameKey(k.player), k.year);
       if (!p) throw new Error(`Key card player not found: ${k.player}`);
       const set = getSet(db, k.year, k.product);
       const extra = k.auto ? [] : PARALLELS.filter((x) => x.product === k.product && k.year >= x.from).flatMap((x) => x.list);
-      for (const [parallel, run] of [['Base', null], ...extra]) {
-        if (!has.get(p.id, set.id, k.number, parallel))
-          addCard(db, { ...k, player_id: p.id, set_id: set.id, parallel, print_run: run, verified: 1 });
+      for (const [parallel, run] of [['Base', k.run], ...extra]) {
+        const old = has.get(p.id, set.id, k.number, parallel, +k.auto);
+        if (old) confirm.run(run, old.id);
+        else addCard(db, { ...k, player_id: p.id, set_id: set.id, parallel, print_run: run, verified: 1 });
       }
     }
   });

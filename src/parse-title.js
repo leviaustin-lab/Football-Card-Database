@@ -6,7 +6,7 @@ import { PRODUCTS, TEAMS } from './catalog.js';
 import { nameKey } from './text.js';
 
 const REJECT = [
-  [/\b(reprint|reprints|reprinted|rp|replica|proxy|custom|aceo|novelty|facsimile card|fan art|art card|fake|counterfeit)\b/, 'reprint or custom'],
+  [/\b(reprint|reprints|reprinted|rp|replica|proxy|custom|aceo|novelty|facsimile|fan art|art card|fake|counterfeit)\b/, 'reprint or custom'],
   [/\b(lot|lots|bundle|you pick|u pick|pick your|pick a|choose|complete set|team set|set of|your choice|singles?)\b|\bx ?\d{1,3}\b|\(\d{1,3}\)|\b\d{1,3} ?x\b|\b\d+ cards\b|\b\d+ card lot\b|\+ ?base\b/, 'multiple cards'],
   [/\b(break|breaks|razz|raffle|hobby box|blaster|mega box|hanger|cello|sealed|wax box|factory set|unopened|repack|mystery|packs?)\b/, 'not a single card'],
   [/\b(digital|topps bunt|nft|panini dunk)\b/, 'digital card'],
@@ -110,7 +110,16 @@ export function parseTitle(raw, nameIndex) {
   if (out.product === 'Donruss' && take('optic')) out.product = 'Donruss Optic';
   if (out.product === 'Donruss Optic') take('optic');
 
-  take('or better');
+  // In the 1990s "Ultra" alone was the Fleer set; later it is just a seller's word.
+  if (!out.product && out.year >= 1991 && out.year <= 2007 && take('ultra')) out.product = 'Fleer Ultra';
+  // "1989 Score - 1989 Rookie", "SCORE 1989 Score": the seller said it twice.
+  if (out.year) take(String(out.year));
+  if (out.product) take(out.product.toLowerCase());
+  for (const x of ['or better', 'near mint', 'mint condition', 'great condition']) take(x);
+  // Names printed on the normal card, not special versions of it.
+  if (out.product === 'SP Authentic') { take('future watch'); take('rookie authentics'); }
+  if (/^(Topps|Topps Chrome|Fleer Ultra)$/.test(out.product || '')) take('draft picks');
+  if (out.product === 'Topps' && out.year < 1990) for (const x of ['nfc', 'afc', 'all pro', 'pro bowl']) take(x);
   // Every 2005 Topps card carries the 50th anniversary logo.
   if (out.year === 2005 && /^Topps/.test(out.product || '')) take('50th anniversary');
   // "(AU, RC)" at the end of a title means signed.
