@@ -39,6 +39,8 @@ Titles the site can't place with certainty are never guessed at. See them with `
 
 Open a card, choose **Add to my collection**, and enter the grade, how many, and what you paid. The **My collection** page shows what each card cost, its market price now, and your gain or loss.
 
+Choose **Record sale** when you sell a card, including deals made in person. It moves to **Sold cards** with its profit or loss, and selling some of several copies keeps the rest. You can note how and where you bought or sold it. These deals are a person's own notes: they are never sent to the server and never count towards a market price.
+
 **Value over time** charts what those cards were worth, next to what you paid. A card joins the line on the day you bought it, or at its first recorded sale if that is later, so an unknown price is never filled in.
 
 **Import from a spreadsheet** adds many cards at once from an Excel (.xlsx) or CSV file. Use one row per card, either with the whole card in a `Card` column or split into `Year`, `Set`, `Player`, `Card #` and `Parallel`, plus `Grade`, `Quantity`, `Price paid` (for one card) and `Date bought`. You see every match before it is added. A row that does not fit one known card for certain is held back, and only cards in the site's own list can be added.
