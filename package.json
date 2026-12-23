@@ -1,0 +1,20 @@
+{
+  "name": "waxline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Football card prices, sales history and listings",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "live": "node --disable-warning=ExperimentalWarning src/server.js --live",
+    "demo:reset": "node --disable-warning=ExperimentalWarning scripts/demo.js",
+    "sync": "node --disable-warning=ExperimentalWarning scripts/sync.js",
+    "import": "node --disable-warning=ExperimentalWarning scripts/import.js",
+    "review": "node --disable-warning=ExperimentalWarning scripts/review.js",
+    "players:update": "node scripts/update-players.js",
+    "preview": "node --disable-warning=ExperimentalWarning scripts/preview.js",
+    "backtest": "node scripts/backtest.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  }
+}

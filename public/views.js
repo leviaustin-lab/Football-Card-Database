@@ -1,0 +1,155 @@
+// Page templates. Plain functions from data to HTML, used by the server and by the browser.
+import { TEAMS } from './teams.js';
+import { liveLinks, cardQuery } from './links.js';
+
+export const SITE = 'Waxline';
+let link = (kind, slug) => (kind === 'home' ? '/' : slug ? `/${kind}/${slug}` : `/${kind}`);
+export const setLinks = (f) => { link = f; };
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export const money = (c) => (c == null ? '–' : c >= 100000 ? '$' + Math.round(c / 100).toLocaleString('en-US') : '$' + (c / 100).toFixed(2));
+export const day = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const pct = (x) => `${Math.abs(x * 100).toFixed(1)}%`;
+export const change = (x) => (x == null ? '<span class="flat">–</span>' : `<span class="${x >= 0 ? 'up' : 'down'}"><i aria-hidden="true">${x >= 0 ? '▲' : '▼'}</i><span class="sr">${x >= 0 ? 'up' : 'down'} </span>${pct(x)}</span>`);
+const NAMES = { ebay: 'eBay', fanatics: 'Fanatics Collect', comc: 'COMC', myslabs: 'MySlabs', goldin: 'Goldin', heritage: 'Heritage', shop: 'Card shop', file: 'Imported' };
+export const source = (s) => NAMES[s] ?? (s?.startsWith('shop:') ? s.slice(5) : s);
+export const version = (c) => [c.insert, c.parallel !== 'Base' || !(c.insert || c.auto) ? c.parallel : '', c.auto ? 'Auto' : '', c.relic ? 'Relic' : '', c.run ? `/${c.run}` : ''].filter(Boolean).join(' ');
+export const cardName = (c) => `${c.year} ${c.product} ${c.name}${c.number ? ' #' + c.number : ''}`;
+const team = (t) => TEAMS[t] ?? ['#3a4152', '#aab2c5', ''];
+const RANK = ['PSA', 'BGS', 'SGC', 'CGC', 'TAG', 'HGA'];
+export const gradeSort = (a, b) => {
+  const k = (g) => (g === 'Raw' ? [-1, 0] : [RANK.indexOf(g.split(' ')[0]) & 15, -parseFloat(g.split(' ')[1]) || 0]);
+  const x = k(a), y = k(b); return x[0] - y[0] || x[1] - y[1];
+};
+/** The grade a card is best known by: the one that sells most. */
+export const mainGrade = (gs) => [...gs].sort((a, b) => b.n30 - a.n30 || b.n - a.n)[0];
+
+let uid = 0;
+/** Drawn card. We have no rights to real card photos, so each card gets its own illustration. */
+export function art(c, grade) {
+  const [a, b] = team(c.team), id = 'a' + ++uid, old = c.year < 1980;
+  const foil = /Gold/.test(c.parallel) ? ['#fff2b0', '#d9a514', '#fff7d1'] : c.parallel !== 'Base' ? ['#d8f3ff', '#ffd9f4', '#e2ffd9'] : null;
+  const edge = /Gold/.test(c.parallel) ? '#e3b632' : foil ? '#cfd6df' : old ? '#f3ead3' : '#ffffff';
+  const light = b === '#111111' || b === '#101820' || b === '#34302b' ? '#ffffff' : b;
+  const last = c.name.replace(/ (Jr|Sr|II|III)\.?$/, '').split(' ').at(-1);
+  const svg = `<svg viewBox="0 0 250 350" role="img" aria-label="Illustration of ${esc(cardName(c))}, not a photo of the card">
+<defs><clipPath id="${id}c"><rect x="13" y="13" width="224" height="324" rx="${old ? 2 : 8}"/></clipPath>${foil ? `<linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1">${foil.map((f, i) => `<stop offset="${i / 2}" stop-color="${f}"/>`).join('')}</linearGradient>` : ''}</defs>
+<rect width="250" height="350" rx="10" fill="${edge}"/><g clip-path="url(#${id}c)"><rect x="13" y="13" width="224" height="324" fill="${a}"/>
+${old ? `<circle cx="125" cy="150" r="104" fill="${light}" opacity=".9"/>` : `<path d="M13 250 237 90V13H13z" fill="#fff" opacity=".1"/><path d="M13 262 237 102v34L13 296z" fill="${light}" opacity=".9"/>`}
+${foil ? `<rect x="13" y="13" width="224" height="324" fill="url(#${id}f)" opacity=".42"/>` : ''}
+<g transform="translate(-10 -6)"><path d="M58 192C50 112 106 74 160 82c46 7 66 44 63 82l-32 5c-11 2-14 9-12 20l4 28c-32 20-84 20-108 6-12-8-16-17-17-31z" fill="${old ? a : '#fff'}"/><path d="M58 192c2-40 18-66 40-82-14 34-14 76 0 118-14-1-39-14-40-36z" fill="#000" opacity=".16"/><path d="M92 101C118 78 172 74 200 104" fill="none" stroke="${old ? '#fff' : a}" stroke-width="13"/><circle cx="138" cy="183" r="10" fill="#000" opacity=".35"/><path d="M180 184l58 5-7 46-50-14M182 204l53 6M212 187l-4 41" fill="none" stroke="${old ? '#3b3b3b' : '#dfe3ea'}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="13" y="272" width="224" height="65" fill="${old ? '#f3ead3' : '#0d0f1c'}"/></g>
+<text x="24" y="38" class="at" fill="#fff" font-size="19">${c.year}</text>${c.rc ? `<path d="M202 20h26v20l-13 8-13-8z" fill="#ffd429"/><text x="215" y="37" text-anchor="middle" class="at" fill="#0d0f1c" font-size="14">RC</text>` : ''}
+<text x="125" y="303" text-anchor="middle" class="at" fill="${old ? '#241d10' : '#fff'}" font-size="${last.length > 10 ? 24 : 30}">${esc(last.toUpperCase())}</text><text x="125" y="325" text-anchor="middle" class="at" fill="${old ? '#241d10' : '#ffd429'}" font-size="14">${esc(c.product)}${c.number ? ' #' + esc(c.number) : ''}</text></svg>`;
+  return grade && grade !== 'Raw' ? `<div class="slab"><div class="flip"><span>${esc(c.year + ' ' + c.product)}<br>${esc(c.name)}</span><b>${esc(grade)}</b></div>${svg}</div>` : `<div class="loose">${svg}</div>`;
+}
+
+export function sparkline(v, label = 'Price trend') {
+  if (!v || v.length < 2) return '<svg class="spark" viewBox="0 0 100 32"></svg>';
+  const lo = Math.min(...v), hi = Math.max(...v), y = (x) => 29 - ((x - lo) / (hi - lo || 1)) * 26;
+  const d = v.map((x, i) => `${i ? 'L' : 'M'}${((i / (v.length - 1)) * 100).toFixed(1)} ${y(x).toFixed(1)}`).join('');
+  return `<svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="${label}, from ${money(v[0])} to ${money(v.at(-1))}"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+const search = (big, id) => `<form class="search${big ? ' wide' : ''}" action="${link('search')}" role="search"><input id="${id}" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Player, set, year or card number" aria-label="Search players and cards" role="combobox" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list"><button>Search</button><div class="drop" id="${id}-list" role="listbox" hidden></div></form>`;
+const NAV = [['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist']];
+export function frame(page, main, d) {
+  return `<a class="skip" href="#main">Skip to content</a>${d.mode === 'demo' ? '<p class="sample"><b>Sample data.</b> The players and cards are real. Every price, sale and listing here is made up until a live feed is connected.</p>' : ''}
+<header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
+<main id="main">${main}</main>
+<footer><div class="wrap"><p><b>${SITE}</b> tracks football card prices. Card pictures are illustrations. Not affiliated with the NFL, any card maker, grader or marketplace.</p><p><a href="${link('about')}">How prices work and where they come from</a></p></div></footer>`;
+}
+
+const mini = (r, mid, right) => `<a class="mini" href="${link('card', r.slug)}">${art(r)}<span class="who"><b>${esc(r.name)}</b><small>${esc(`${r.year} ${r.product}`)}${r.number ? ' #' + esc(r.number) : ''}</small><small>${esc(version(r))} · ${esc(r.grade)}</small></span>${mid}<span class="num">${right}</span></a>`;
+const empty = (t, p) => `<div class="empty"><h2>${t}</h2><p>${p}</p></div>`;
+
+const V = {
+  home(d) {
+    const f = d.featured, st = d.stats;
+    return `<section class="hero"><div class="wrap"><div><h1>Know what the card is worth before you buy it</h1><p>Search any football player. See what each version sells for, raw or graded, and how the price has moved.</p>${search(true, 'hq')}
+<p class="chips">${d.popular.slice(0, 6).map((p) => `<a href="${link('player', p.slug)}">${esc(p.name)}</a>`).join('')}</p></div>
+${f ? `<a class="feature" href="${link('card', f.slug)}">${art(f, f.grade)}<span><small>${esc(cardName(f))}</small><small>${esc(version(f))} · ${esc(f.grade)}</small><strong>${money(f.price)}</strong>${sparkline(f.spark, 'Price over one year')}<small>One year · ${change(f.chg30)} in 30 days</small></span></a>` : ''}</div></section>
+<section class="strip"><div class="wrap"><p><b>${st.players.toLocaleString('en-US')}</b> players</p><p><b>${st.cards.toLocaleString('en-US')}</b> cards tracked</p><p><b>${st.sales.toLocaleString('en-US')}</b> ${d.mode === 'demo' ? 'sample ' : ''}sales</p><p><b>${st.listings.toLocaleString('en-US')}</b> ${d.mode === 'demo' ? 'sample ' : ''}listings</p></div></section>
+${d.up.length ? `<section class="wrap two"><div><h2>Climbing this month</h2>${d.up.map((r) => mini(r, sparkline(r.spark), `<b>${money(r.price)}</b>${change(r.chg30)}`)).join('')}</div><div><h2>Falling this month</h2>${d.down.map((r) => mini(r, sparkline(r.spark), `<b>${money(r.price)}</b>${change(r.chg30)}`)).join('')}</div></section><p class="wrap more"><a class="btn" href="${link('movers')}">See all movers</a></p>` : `<div class="wrap">${empty('No prices yet', 'Connect a feed or import sales to start tracking. Player search and the live marketplace links already work.')}</div>`}
+${d.deals.length || d.sales.length ? `<section class="wrap two"><div><h2>Listed below market</h2>${d.deals.map((r) => mini(r, `<span class="tag">${Math.round((1 - r.ask / r.price) * 100)}% under</span>`, `<b>${money(r.ask)}</b><small>market ${money(r.price)}</small>`)).join('')}</div><div><h2>Latest sales</h2>${d.sales.slice(0, 6).map((r) => mini(r, `<span class="src">${esc(source(r.source))}</span>`, `<b>${money(r.price)}</b><small>${day(r.t)}</small>`)).join('')}</div></section>` : ''}`;
+  },
+  movers: (d) => `<section class="wrap page"><h1>Movers</h1><p class="lede">Cards whose market price changed most. Only cards with at least three sales in the last 30 days count.</p>
+<div class="bar"><fieldset><legend>Period</legend>${[['chg7', '7 days'], ['chg30', '30 days'], ['chg90', '90 days']].map(([v, n]) => `<label><input type="radio" name="period" value="${v}"${v === 'chg30' ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
+<fieldset><legend>Direction</legend>${[['up', 'Up'], ['down', 'Down']].map(([v, n], i) => `<label><input type="radio" name="dir" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</fieldset>
+<label class="sel">Minimum price<select id="min"><option value="0">Any</option><option value="1000" selected>$10</option><option value="5000">$50</option><option value="25000">$250</option><option value="100000">$1,000</option></select></label></div><div id="list">${moverRows(d.rows, 'chg30', 'up', 1000)}</div></section>`,
+  deals: (d) => `<section class="wrap page"><h1>Listed below market</h1><p class="lede">Buy-now listings priced at least 5% under the market price, shipping included. Check the card's condition before you buy: a cheap raw card is often cheap for a reason.</p>${d.rows.length ? `<div class="grid2">${d.rows.map((r) => mini(r, `<span class="tag">${Math.round((1 - r.ask / r.price) * 100)}% under</span>`, `<b>${money(r.ask)}</b><small>market ${money(r.price)}</small>`)).join('')}</div>` : empty('Nothing under market right now', 'This fills up once live listings and enough sales are in.')}</section>`,
+  players: (d) => `<section class="wrap page"><h1>Players</h1><p class="lede">Browse by last name.</p><p class="letters">${[...'abcdefghijklmnopqrstuvwxyz'].map((l) => `<a href="${link('players', l)}"${l === d.letter ? ' aria-current="page"' : ''}>${l.toUpperCase()}</a>`).join('')}</p><ul class="names">${d.rows.map((p) => `<li><a href="${link('player', p.slug)}">${esc(p.name)}</a> <small>${esc([p.pos, years(p)].filter(Boolean).join(', '))}</small></li>`).join('')}</ul></section>`,
+  player(d) {
+    const p = d.player, [a] = team(p.team), t = team(p.team)[2];
+    const facts = [p.pos, t, years(p), p.college, p.draft_pick ? `Drafted ${p.draft_year}, round ${p.draft_round}, pick ${p.draft_pick}` : ''].filter(Boolean);
+    const uniq = (k) => [...new Set(d.cards.map((c) => c[k]))].sort();
+    return `<section class="band" style="--team:${a}"><div class="wrap"><h1>${esc(p.name)}</h1><p>${facts.map(esc).join(' · ')}</p></div></section><section class="wrap page">
+${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'cards'} tracked</h2><div class="bar">${pick('fyear', 'Year', uniq('year'))}${pick('fproduct', 'Set', uniq('product'))}${pick('fparallel', 'Version', uniq('parallel'))}
+<label class="sel">Sort by<select id="fsort"><option value="price">Highest price</option><option value="low">Lowest price</option><option value="year">Year</option><option value="chg">30-day change</option></select></label><label class="chk"><input type="checkbox" id="frc"> Rookie cards</label><label class="chk"><input type="checkbox" id="fau"> Autographs</label></div><div id="list">${cardGrid(d.cards, 'price')}</div>`
+      : empty('No cards tracked yet', `We don't have a card catalogued for ${esc(p.name)} yet. Use the searches below to see what is for sale right now.`)}
+<h2>Search ${esc(p.name)} on live marketplaces</h2>${live(`${p.name} football card`)}</section>`;
+  },
+  sets: (d) => { const by = Map.groupBy ? Map.groupBy(d.rows, (r) => r.year) : d.rows.reduce((m, r) => m.set(r.year, [...(m.get(r.year) || []), r]), new Map());
+    return `<section class="wrap page"><h1>Sets</h1><p class="lede">Sets with at least one tracked card.</p>${[...by].map(([y, rs]) => `<div class="year"><h2>${y}</h2><ul>${rs.map((r) => `<li><a href="${link('set', r.slug)}">${esc(r.product)}</a> <small>${r.cards} ${r.cards === 1 ? 'card' : 'cards'}</small></li>`).join('')}</ul></div>`).join('')}</section>`; },
+  set: (d) => `<section class="wrap page"><h1>${esc(`${d.set.year} ${d.set.product}`)}</h1><p class="lede">${d.cards.length} tracked ${d.cards.length === 1 ? 'card' : 'cards'} from this set.</p>${cardGrid(d.cards, 'number')}</section>`,
+  watchlist: () => `<section class="wrap page"><h1>Watchlist</h1><p class="lede">Saved in this browser only.</p><div id="watch">${empty('Nothing saved yet', 'Open a card and choose Watch this card.')}</div></section>`,
+  search: (d) => `<section class="wrap page"><h1>Results for “${esc(d.q)}”</h1>${d.players.length ? `<h2>Players</h2><ul class="names">${d.players.map((p) => `<li><a href="${link('player', p.slug)}">${esc(p.name)}</a> <small>${esc([p.pos, years(p), p.cards ? `${p.cards} cards` : ''].filter(Boolean).join(', '))}</small></li>`).join('')}</ul>` : ''}${d.cards.length ? `<h2>Cards</h2>${cardGrid(d.cards)}` : ''}${d.players.length || d.cards.length ? '' : empty('No match', 'Check the spelling, or try just the last name.')}${d.q ? `<h2>Search live marketplaces</h2>${live(d.q)}` : ''}</section>`,
+  card(d) {
+    const c = d.card, g = [...d.grades].sort((a, b) => gradeSort(a.grade, b.grade)), main = mainGrade(d.grades)?.grade ?? 'Raw';
+    return `<section class="band" style="--team:${team(c.team)[0]}"><div class="wrap"><p><a href="${link('player', c.player)}">${esc(c.name)}</a> / <a href="${link('set', c.set)}">${esc(`${c.year} ${c.product}`)}</a></p><h1>${esc(cardName(c))}</h1><p class="chips"><span>${esc(version(c))}</span>${c.rc ? '<span>Rookie card</span>' : ''}${c.run ? `<span>${c.run} made</span>` : ''}${c.verified ? '' : '<span>Added from a listing, not yet checked</span>'}</p></div></section>
+<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button></aside><div>
+${g.length ? `<div class="grades" role="group" aria-label="Grade">${g.map((x) => `<button data-grade="${esc(x.grade)}" aria-pressed="${x.grade === main}"><span>${esc(x.grade)}</span><b>${money(x.price)}</b></button>`).join('')}</div>` : ''}<div id="panel">${panel(d, main)}</div></div></section>
+${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards</h2>${cardGrid(d.siblings)}</section>` : ''}`;
+  },
+  about: (d) => `<section class="wrap page prose"><h1>How prices work</h1>
+<h2>Market price</h2><p>It answers one question: what would this exact card, in this exact grade, sell for today?</p><ul><li>Only finished sales count. Asking prices never do.</li><li>Every version and every grade is priced on its own. A PSA 10 never affects a PSA 9.</li><li>Shipping is included, because a $20 card with $5 shipping cost the buyer $25.</li><li>Newer sales count more than older ones. Busy cards use the last two weeks; slow cards look back up to a year.</li><li>A sale far from every sale around it is left out. If three or more in a row agree on a new level, the price has really moved and they count.</li></ul>
+<h2>Confidence</h2><ul><li><b>High:</b> at least eight sales in 30 days at similar prices.</li><li><b>Medium:</b> at least three sales in 90 days.</li><li><b>Low:</b> fewer than that. Treat it as a hint.</li></ul>
+<h2>Where the data comes from</h2><div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Status</th><th>Notes</th></tr></thead><tbody>${d.coverage.map((r) => `<tr>${r.map((x, i) => (i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>
+<h2>What is not covered</h2><p>Private sales, cash deals at shows, and marketplaces that don't share data. When a shop's card goes out of stock we show it as a likely sale and keep it out of the price.</p><p>Player list: nflverse, 1974 to today, plus a hand-picked group of earlier players.</p></section>`,
+  missing: () => `<section class="wrap page">${empty('Page not found', `Try a search, or go back to the <a href="${link('home')}">home page</a>.`)}</section>`,
+};
+const years = (p) => (p.first ? (p.first === p.last ? `${p.first}` : `${p.first}–${p.last ?? ''}`) : '');
+const pick = (id, label, vals) => `<label class="sel">${label}<select id="${id}"><option value="">All</option>${vals.map((v) => `<option>${esc(v)}</option>`).join('')}</select></label>`;
+const live = (q) => `<ul class="live">${liveLinks(q).map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul>`;
+
+export function moverRows(rows, key, dir, min) {
+  const r = rows.filter((x) => x[key] != null && x.price >= min && (dir === 'up' ? x[key] > 0 : x[key] < 0)).sort((a, b) => (dir === 'up' ? b[key] - a[key] : a[key] - b[key])).slice(0, 60);
+  return r.length ? `<div class="grid2">${r.map((x) => mini(x, `<span class="src">${x.n30} sales in 30 days</span>`, `<b>${money(x.price)}</b>${change(x[key])}`)).join('')}</div>` : empty('No movers match', 'Try a lower minimum price or another period.');
+}
+export function cardGrid(cards, sort) {
+  const top = (c) => mainGrade(c.grades.filter((g) => g.price != null));
+  const s = { price: (a, b) => (top(b)?.price ?? -1) - (top(a)?.price ?? -1), low: (a, b) => (top(a)?.price ?? 1e12) - (top(b)?.price ?? 1e12), year: (a, b) => a.year - b.year, chg: (a, b) => (top(b)?.chg30 ?? -9) - (top(a)?.chg30 ?? -9) }[sort];
+  const list = s ? [...cards].sort(s) : cards;
+  return list.length ? `<div class="cards">${list.map((c) => { const g = top(c), raw = c.grades.find((x) => x.grade === 'Raw');
+    return `<a class="tile" href="${link('card', c.slug)}">${art(c)}<b>${esc(`${c.year} ${c.product}`)}${c.number ? ' #' + esc(c.number) : ''}</b><small>${esc(c.name)} · ${esc(version(c))}</small>${g ? `<span class="row"><span>${esc(g.grade)}</span><strong>${money(g.price)}</strong></span>${raw && raw !== g ? `<span class="row"><span>Raw</span><span>${money(raw.price)}</span></span>` : ''}<span class="row"><span>30 days</span>${change(g.chg30)}</span>` : '<span class="row"><span>No sales yet</span></span>'}</a>`; }).join('')}</div>` : empty('No cards match', 'Clear a filter to see more.');
+}
+
+/** Everything on a card page that depends on the chosen grade. */
+export function panel(d, grade) {
+  const g = d.grades.find((x) => x.grade === grade), demo = d.mode === 'demo';
+  const query = cardQuery(d.card, grade), search = liveLinks(query);
+  const ls = d.listings.filter((l) => l.grade === grade), cost = (l) => l.price + (l.ship ?? 0);
+  const buy = ls.filter((l) => l.kind !== 'auction').sort((a, b) => cost(a) - cost(b) || (a.ship == null) - (b.ship == null)), bids = ls.filter((l) => l.kind === 'auction').sort((a, b) => a.ends - b.ends);
+  const best = buy[0];
+  const go = (l) => (l.url ? `<a class="btn${l === best ? ' solid' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener">View</a>` : demo ? '<span class="src">Sample</span>' : '');
+  const row = (l) => `<tr class="${l === best ? 'best' : ''}"><th scope="row">${esc(l.seller || source(l.source))}${l === best ? ' <span class="tag">Lowest price</span>' : ''}</th><td>${l.kind === 'auction' ? `Auction, ends ${day(l.ends)}` : 'Buy now'}</td><td class="r">${money(l.price)}</td><td class="r">${l.ship == null ? 'not listed' : l.ship ? money(l.ship) : 'free'}</td><td class="r"><b>${money(cost(l))}</b></td><td class="r">${go(l)}</td></tr>`;
+  const sales = [...(d.sales[grade] || [])].reverse();
+  const vs = best && g?.price ? best.price + (best.ship ?? 0) - g.price : null;
+  return `<div class="read"><div><p>Market price, ${esc(grade)}</p><strong class="big">${money(g?.price)}</strong>${g?.price ? `<p class="src">Most sell for ${money(g.low)} to ${money(g.high)}</p>` : ''}</div>
+<dl><div><dt>7 days</dt><dd>${change(g?.chg7)}</dd></div><div><dt>30 days</dt><dd>${change(g?.chg30)}</dd></div><div><dt>90 days</dt><dd>${change(g?.chg90)}</dd></div><div><dt>Last sale</dt><dd>${g?.last ? `${money(g.last)}<small>${day(g.lastAt)}</small>` : '–'}</dd></div><div><dt>Confidence</dt><dd class="conf ${g?.confidence ?? 'none'}"><i aria-hidden="true"></i>${g?.confidence ? g.confidence[0].toUpperCase() + g.confidence.slice(1) : 'None'}<small>${g?.n30 ?? 0} sales in 30 days</small></dd></div></dl></div>
+${sales.length ? `<div class="bar tight"><fieldset><legend>Range</legend>${[['30', '1M'], ['90', '3M'], ['180', '6M'], ['365', '1Y'], ['0', 'All']].map(([v, n]) => `<label><input type="radio" name="range" value="${v}"${v === '365' ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>${d.grades.length > 1 ? `<fieldset><legend>Show</legend><label><input type="radio" name="view" value="price" checked><span>Price</span></label><label><input type="radio" name="view" value="compare"><span>Compare grades</span></label></fieldset>` : ''}</div><div class="chart" id="chart"></div>` : ''}
+<h2>For sale now</h2>${ls.length ? `${best && vs != null && Math.abs(vs) > g.price * 0.01 ? `<p>The lowest price is <b>${money(Math.abs(vs))} ${vs < 0 ? 'under' : 'over'}</b> market${best.ship == null ? ', before shipping' : ', with shipping'}.</p>` : ''}<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Type</th><th class="r">Price</th><th class="r">Shipping</th><th class="r">Total</th><th></th></tr></thead><tbody>${buy.map(row).join('')}${bids.map(row).join('')}</tbody></table></div>` : `<p>No ${esc(grade)} listings tracked right now.</p>`}
+<h3>Search this card on live marketplaces</h3><ul class="live">${search.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul>
+<h2>Sales history</h2>${sales.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Sold on</th><th>Type</th><th class="r">Price</th><th class="r">Shipping</th><th class="r">Total</th></tr></thead><tbody id="salesrows">${salesRows(d, grade, 15)}</tbody></table></div>${sales.length > 15 ? `<button class="btn" id="moresales">Show all ${sales.length} sales</button>` : ''}` : '<p>No recorded sales in this grade yet.</p>'}`;
+}
+let flags = () => new Set();
+export const setFlags = (f) => { flags = f; };
+export function salesRows(d, grade, limit) {
+  const out = flags(d, grade);
+  return [...d.sales[grade]].reverse().slice(0, limit).map(([t, p, s, src, kind, url, likely]) => `<tr${likely || out.has(t) ? ' class="off"' : ''}><td>${day(t)}</td><td>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(source(src))}</a>` : esc(source(src))}</td><td>${kind === 'auction' ? 'Auction' : 'Buy now'}${likely ? ' · likely sale, not counted' : out.has(t) ? ' · out of line, not counted' : ''}</td><td class="r">${money(p)}</td><td class="r">${s ? money(s) : 'free'}</td><td class="r"><b>${money(p + s)}</b></td></tr>`).join('');
+}
+export const views = V;
+export function pageTitle(page, d) {
+  const t = { home: 'Football card prices', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
+  return `${t ?? (page === 'player' ? `${d.player.name} cards` : page === 'set' ? `${d.set.year} ${d.set.product}` : `${cardName(d.card)} ${version(d.card)}`)} · ${SITE}`;
+}

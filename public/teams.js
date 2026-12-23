@@ -1,0 +1,20 @@
+// Franchise -> [primary, secondary, full name]. Codes follow the current franchise.
+export const TEAMS = {
+  ARI: ['#97233f', '#ffb612', 'Arizona Cardinals'], ATL: ['#a71930', '#111111', 'Atlanta Falcons'],
+  BAL: ['#2b1a78', '#9e7c0c', 'Baltimore Ravens'], BUF: ['#00338d', '#c60c30', 'Buffalo Bills'],
+  CAR: ['#0085ca', '#101820', 'Carolina Panthers'], CHI: ['#0b162a', '#c83803', 'Chicago Bears'],
+  CIN: ['#fb4f14', '#111111', 'Cincinnati Bengals'], CLE: ['#3b1d08', '#ff3c00', 'Cleveland Browns'],
+  DAL: ['#0a2a5e', '#869397', 'Dallas Cowboys'], DEN: ['#0a2343', '#fb4f14', 'Denver Broncos'],
+  DET: ['#0076b6', '#b0b7bc', 'Detroit Lions'], GB: ['#203731', '#ffb612', 'Green Bay Packers'],
+  HOI: ['#4b92db', '#c8102e', 'Houston Oilers'], HOU: ['#03202f', '#a71930', 'Houston Texans'],
+  IND: ['#0a3a8a', '#a2aaad', 'Colts'], JAX: ['#006778', '#d7a22a', 'Jacksonville Jaguars'],
+  KC: ['#e31837', '#ffb81c', 'Kansas City Chiefs'], LA: ['#003594', '#ffa300', 'Rams'],
+  LAC: ['#0080c6', '#ffc20e', 'Chargers'], LV: ['#111111', '#a5acaf', 'Raiders'],
+  MIA: ['#008e97', '#fc4c02', 'Miami Dolphins'], MIN: ['#4f2683', '#ffc62f', 'Minnesota Vikings'],
+  NE: ['#0a2342', '#c60c30', 'New England Patriots'], NO: ['#111111', '#d3bc8d', 'New Orleans Saints'],
+  NYG: ['#0b2265', '#a71930', 'New York Giants'], NYJ: ['#125740', '#ffffff', 'New York Jets'],
+  PHI: ['#004c54', '#a5acaf', 'Philadelphia Eagles'], PIT: ['#111111', '#ffb612', 'Pittsburgh Steelers'],
+  SEA: ['#0a2342', '#69be28', 'Seattle Seahawks'], SF: ['#aa0000', '#b3995d', 'San Francisco 49ers'],
+  TB: ['#a81414', '#34302b', 'Tampa Bay Buccaneers'], TEN: ['#0c2340', '#4b92db', 'Tennessee Titans'],
+  WAS: ['#5a1414', '#ffb612', 'Washington'],
+};

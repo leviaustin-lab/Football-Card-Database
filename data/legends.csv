@@ -1,0 +1,43 @@
+id,name,pos,college,first,last,team
+L-UNITAS,Johnny Unitas,QB,Louisville,1956,1973,IND
+L-STARR,Bart Starr,QB,Alabama,1956,1971,GB
+L-HORNUNG,Paul Hornung,RB,Notre Dame,1957,1966,GB
+L-JBROWN,Jim Brown,RB,Syracuse,1957,1965,CLE
+L-BUTKUS,Dick Butkus,LB,Illinois,1965,1973,CHI
+L-SAYERS,Gale Sayers,RB,Kansas,1965,1971,CHI
+L-DITKA,Mike Ditka,TE,Pittsburgh,1961,1972,CHI
+L-NITSCHKE,Ray Nitschke,LB,Illinois,1958,1972,GB
+L-LAYNE,Bobby Layne,QB,Texas,1948,1962,DET
+L-GRAHAM,Otto Graham,QB,Northwestern,1946,1955,CLE
+L-VANBROCKLIN,Norm Van Brocklin,QB,Oregon,1949,1960,PHI
+L-GIFFORD,Frank Gifford,RB,USC,1952,1964,NYG
+L-BERRY,Raymond Berry,WR,SMU,1955,1967,IND
+L-MOORE,Lenny Moore,RB,Penn State,1956,1967,IND
+L-TITTLE,Y.A. Tittle,QB,LSU,1948,1964,NYG
+L-HUFF,Sam Huff,LB,West Virginia,1956,1969,NYG
+L-DJONES,Deacon Jones,DE,Mississippi Valley State,1961,1974,LA
+L-MOLSEN,Merlin Olsen,DT,Utah State,1962,1976,LA
+L-BAUGH,Sammy Baugh,QB,TCU,1937,1952,WAS
+L-LUCKMAN,Sid Luckman,QB,Columbia,1939,1950,CHI
+L-NAGURSKI,Bronko Nagurski,FB,Minnesota,1930,1943,CHI
+L-GRANGE,Red Grange,RB,Illinois,1925,1934,CHI
+L-HUTSON,Don Hutson,WR,Alabama,1935,1945,GB
+L-ROCKNE,Knute Rockne,E,Notre Dame,1919,1919,
+L-THORPE,Jim Thorpe,RB,Carlisle,1915,1928,
+L-MOTLEY,Marion Motley,FB,Nevada,1946,1955,CLE
+L-LANE,Dick Lane,CB,Scottsbluff,1952,1965,DET
+L-MARCHETTI,Gino Marchetti,DE,San Francisco,1952,1966,IND
+L-BLANDA,George Blanda,QB,Kentucky,1949,1975,LV
+L-DAWSON,Len Dawson,QB,Purdue,1957,1975,KC
+L-MEREDITH,Don Meredith,QB,SMU,1960,1968,DAL
+L-LILLY,Bob Lilly,DT,TCU,1961,1974,DAL
+L-HAYES,Bob Hayes,WR,Florida A&M,1965,1975,DAL
+L-CTAYLOR,Charley Taylor,WR,Arizona State,1964,1977,WAS
+L-WARFIELD,Paul Warfield,WR,Ohio State,1964,1977,MIA
+L-ALWORTH,Lance Alworth,WR,Arkansas,1962,1972,LAC
+L-NAMATH,Joe Namath,QB,Alabama,1965,1977,NYJ
+L-STAUBACH,Roger Staubach,QB,Navy,1969,1979,DAL
+L-BRADSHAW,Terry Bradshaw,QB,Louisiana Tech,1970,1983,PIT
+L-GREENE,Joe Greene,DT,North Texas,1969,1981,PIT
+L-TARKENTON,Fran Tarkenton,QB,Georgia,1961,1978,MIN
+L-SIMPSON,O.J. Simpson,RB,USC,1969,1979,BUF
