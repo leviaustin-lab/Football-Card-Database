@@ -1,6 +1,8 @@
-// The cards a person owns. Saved in their own browser, so what they paid is never sent to the server.
+// The cards a person owns. Saved in their own browser, and copied to their account only when they are signed in.
 // An entry is {id, slug, label, grade, qty, paid, bought}: paid is cents for ONE card or null when unknown, bought is ms or null.
 const KEY = 'collection';
+/** Tells the page that a list was saved, so it can be copied to the person's account. */
+export const saved = () => { globalThis.dispatchEvent?.(new Event('saved')); };
 
 const HALVES = ['10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4.5', '4', '3.5', '3', '2.5', '2', '1.5', '1', 'Authentic'];
 const EXTRA = { BGS: ['10 Black Label'], CGC: ['10 Pristine'] };
@@ -33,7 +35,7 @@ export function clean(list) {
 export const owned = {
   get() { try { return clean(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return []; } },
   /** False when the browser refuses to save. */
-  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch { return false; } },
+  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); saved(); return true; } catch { return false; } },
   save(e) { const all = this.get(), i = all.findIndex((x) => x.id === e.id); if (i < 0) all.push(e); else all[i] = e; return this.set(all); },
   remove(id) { return this.set(this.get().filter((e) => e.id !== id)); },
 };
