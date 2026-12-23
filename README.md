@@ -32,6 +32,7 @@ They are separate files and never mix. Live starts empty and shows no price unti
 - **Past sales (free key).** Make an account at compsapi.com and put the key in `.env` as `COMPSAPI_KEY`. It brings in eBay sales from the last 3 years, plus Fanatics Collect, Goldin, MySlabs and Pristine Auction. The free plan is 100 searches a month, about enough to read every card in the starter catalog once. $9 a month buys 5,000. Things to know:
   - CompsAPI is not part of eBay and holds no eBay licence. Its terms let us store the sales for good and show them on this site, but not hand out the raw sales in bulk. Never commit them to this public repository or offer them as a download.
   - It says some eBay prices include the buyer's postage and tax, so a few sales read a little high.
+  - For popular cards, older sales are a sample from each month, so the chart is right but the count of old sales is not complete.
   - One listing that sold several copies comes back as an average, so those are left out. So are unpaid sales.
 - **Sold prices from eBay itself.** eBay's application form says this access "cannot be granted upon request". Leave `EBAY_RECORD_SALES=0`. Before switching on eBay's own listings next to past sales from another company, check eBay's API agreement: it may not allow showing the two together.
 - **Card shops on Shopify (free).** Ask the shop, then copy `shops.example.json` to `shops.json`, add their address and set `"agreed": true`.

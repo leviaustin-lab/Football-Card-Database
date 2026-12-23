@@ -33,7 +33,7 @@ const PARALLEL_PHRASES = [
 ];
 const COLORS = ['silver', 'gold', 'black', 'white', 'red', 'blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'teal', 'aqua', 'bronze', 'copper', 'camo', 'neon', 'lime', 'navy', 'sepia', 'platinum', 'emerald', 'ruby', 'sapphire'];
 const PATTERNS = ['wave', 'ice', 'disco', 'shimmer', 'scope', 'hyper', 'velocity', 'mojo', 'pulsar', 'lazer', 'laser', 'holo', 'refractor', 'prizm', 'prizms', 'snakeskin', 'tiger', 'zebra', 'elephant',
-  'sparkle', 'glitter', 'reactive', 'fluorescent', 'mosaic', 'seismic', 'cubic', 'diamond', 'stars', 'lava', 'dragon', 'scale', 'checkerboard', 'flash', 'foil', 'border', 'parallel', 'negative', 'variation', 'ssp', 'sp', 'vinyl', 'die-cut'];
+  'sparkle', 'glitter', 'reactive', 'fluorescent', 'mosaic', 'seismic', 'cubic', 'diamond', 'stars', 'lava', 'dragon', 'scale', 'checkerboard', 'flash', 'foil', 'border', 'parallel', 'negative', 'variation', 'ssp', 'sp', 'vinyl', 'die-cut', 'pandora'];
 
 const FILLER = new Set(('football card cards nfl rookie rookies rc rated gem mint mt nm ex vg vgex exmt nmmt good poor fair pristine perfect hot invest investment investor rare look wow hof hofer mvp goat trading base sharp centered beautiful ' +
   'nice clean free ship shipping shipped fast the and of in with a an for by from on at to new year yr first 1st case hit graded slab slabbed grade certified authentic cert population pop color match qb wr rb te ol dl db lb cb de dt k quarterback receiver running back super bowl champion champ legend star superstar great iconic ' +
@@ -72,6 +72,9 @@ export function parseTitle(raw, nameIndex) {
     }
   }
   t = t.replace(/\b(psa|bgs|sgc|cgc)?\s*pop\.?\s*\d+\b/g, ' ').replace(/\bcert\s*#?\s*\d+\b/g, ' ');
+
+  // Sellers' own stock codes: "121354367", "Q7689-1".
+  t = t.replace(/(?<![#\w-])(?:\d{7,}|q\d{4}(?:-\w)?)(?![\w-])/g, ' ');
 
   const y = t.match(/\b(19[2-9]\d|20[0-3]\d)(?:\s*[-/]\s*(?:\d{4}|\d{2}))?\b/);
   if (y) { out.year = +y[1]; t = t.replace(y[0], ' '); }
@@ -116,11 +119,15 @@ export function parseTitle(raw, nameIndex) {
   const colour = words.filter((x) => COLORS.includes(x));
   let pattern = words.filter((x) => PATTERNS.includes(x)).map((x) => (x === 'prizms' ? 'prizm' : x === 'laser' ? 'lazer' : x));
   pattern = [...new Set(pattern)].filter((x) => x !== 'parallel' && !(x === 'prizm' && /Prizm/.test(out.product || '')) && !(x === 'foil' && colour.length));
+  // "SP" next to a named parallel is the seller saying it is scarce, not another version.
+  if (colour.length || found.length || pattern.some((x) => !/^s?sp$/.test(x))) pattern = pattern.filter((x) => !/^s?sp$/.test(x));
   if (/Optic/.test(out.product || '') && colour.length) pattern = pattern.filter((x) => x !== 'holo' && x !== 'prizm');
   // On Optic, sellers call the plain Holo "Silver Holo" or "Silver Prizm".
   if (/Optic/.test(out.product || '') && colour.join() === 'silver') found.push('Holo');
   else if (colour.length || pattern.length) found.push(title([...new Set(colour), ...pattern].join(' ')));
   out.parallel = [...new Set(found)].join(' ') || 'Base';
-  out.unknown = words.filter((x) => !COLORS.includes(x) && !PATTERNS.includes(x) && !FILLER.has(x) && !PLACES.has(x) && x.length > 1);
+  out.unknown = words.filter((x) => !COLORS.includes(x) && !PATTERNS.includes(x) && !FILLER.has(x) && !PLACES.has(x) && x.length > 1
+    // With the card number already known, a loose four-digit number at the end is a stock code.
+    && !(out.number && /^(?!19|20)\d{4}$/.test(x) && new RegExp(`(?<![$.\\d])\\b${x}\\s*$`).test(String(raw))));
   return out;
 }

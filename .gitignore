@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-live/
 data/*.db
 data/*.db-*
 .env

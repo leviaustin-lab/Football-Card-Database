@@ -9,6 +9,10 @@ const ing = makeIngest(db);
 const slug = (id) => db.prepare('SELECT slug FROM cards WHERE id=?').get(id)?.slug;
 
 const HITS = [
+  ['2024 Prizm Jayden Daniels NEON GREEN PULSAR PRIZM RC RARE SP PSA 9 MINT', '2024-panini-prizm-jayden-daniels-347-neon-green-pulsar', 'PSA 9'],
+  ['JAYDEN DANIELS 2024 PANINI PRIZM FOOTBALL SILVER ROOKIE RC COMMANDERS Q6646', '2024-panini-prizm-jayden-daniels-347-silver', 'Raw'],
+  ['121354367 Jayden Daniels 2024 Panini Prizm #347 Silver Rookie RC PSA 8', '2024-panini-prizm-jayden-daniels-347-silver', 'PSA 8'],
+  ['JAYDEN DANIELS SGC 9.5 2024 PANINI PRIZM #347 ROOKIE SILVER RC COMMANDERS 3079', '2024-panini-prizm-jayden-daniels-347-silver', 'SGC 9.5'],
   ['2017 Panini Prizm Patrick Mahomes II RC #269 PSA 10 GEM MINT Chiefs', '2017-panini-prizm-patrick-mahomes-269', 'PSA 10'],
   ['2017 Prizm Silver Patrick Mahomes Rookie #269 BGS 9.5', '2017-panini-prizm-patrick-mahomes-269-silver', 'BGS 9.5'],
   ['PATRICK MAHOMES 2017 Panini Prizm Silver Prizm #269 Rookie RC Kansas City Chiefs', '2017-panini-prizm-patrick-mahomes-269-silver', 'Raw'],
@@ -67,6 +71,11 @@ test('one eBay sale reported by two feeds counts once; a likely sale is upgraded
   assert.equal(ing.sale({ ...x, source: 'feed', externalId: 'abc', price: '95' }).status, 'updated');
   assert.equal(ing.sale({ ...x, source: 'ebay', externalId: 'v1|123456789012|0' }).status, 'duplicate');
   assert.equal(db.prepare("SELECT price FROM sales WHERE dedupe='ebay:123456789012'").get().price, 9500);
+});
+
+test('loose numbers that could mean something still go to review', () => {
+  for (const t of ['2024 Panini Prizm Jayden Daniels #347 Silver 2025', '2024 Panini Prizm Jayden Daniels #347 $30.00 Commanders'])
+    assert.equal(ing.match(t).cardId, undefined, t);
 });
 
 test('unusable rows never reach prices', () => {

@@ -6,7 +6,7 @@ export { TEAMS };
 export const PRODUCTS = [
   ['Panini Prizm Draft Picks', 'Panini', ['prizm draft picks', 'prizm collegiate']],
   ['Panini Prizm Black', 'Panini', ['prizm black football']],
-  ['Panini Prizm', 'Panini', ['panini prizm', 'prizm']],
+  ['Panini Prizm', 'Panini', ['panini prizm', 'panini prism', 'prizm']],
   ['Donruss Optic', 'Panini', ['panini donruss optic', 'donruss optic', 'optic']],
   ['Donruss Elite', 'Panini', ['panini donruss elite', 'donruss elite', 'panini elite']],
   ['Donruss', 'Panini', ['panini donruss', 'donruss']],

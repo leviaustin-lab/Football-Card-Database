@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS prices(
   confidence TEXT, n30 INTEGER, n INTEGER, last_price INTEGER, last_at INTEGER,
   chg7 REAL, chg30 REAL, chg90 REAL, PRIMARY KEY(card_id, grade)) WITHOUT ROWID;
 -- How far back and how recently each card has been read from the past-sales feed.
+-- oldest is where the next look back starts, not always the oldest sale.
 CREATE TABLE IF NOT EXISTS comps_pulls(
   key TEXT NOT NULL, market TEXT NOT NULL, newest INTEGER, oldest INTEGER, more INTEGER NOT NULL DEFAULT 0, last_at INTEGER,
   PRIMARY KEY(key, market)) WITHOUT ROWID;

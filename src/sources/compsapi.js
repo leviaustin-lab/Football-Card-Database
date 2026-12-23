@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The words a seller would type. Every word must be in the listing title, so fewer is better. */
 export function searchWords(c) {
   const spellings = PRODUCTS.find((p) => p[0] === c.product)?.[2] ?? [c.product.toLowerCase()];
-  const product = [...spellings].sort((a, b) => a.length - b.length)[0].replace(/^panini /, '');
+  const product = [...spellings].filter((s) => !/prism/.test(s)).sort((a, b) => a.length - b.length)[0].replace(/^panini /, '');
   return `${c.name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, '')} ${c.year} ${product} ${c.number}`.trim();
 }
 
@@ -118,10 +118,10 @@ export const compsapi = {
         if (!r) break;
         tx(db, () => {
           const s = store(r.items);
-          let oldest = s.oldest ?? (first ? null : j.oldest - 30 * DAY);
-          // A full page from a single day would ask for the same day for ever.
-          if (!first && oldest != null && date(oldest) === date(j.oldest)) oldest -= DAY;
-          save.run(j.key, j.market, first ? s.newest : j.newest, oldest, +!!(r.next_page && oldest != null && oldest > floor), first ? now : j.last_at);
+          // A popular card fills a page in days. Step back at least a month each time, so the chart
+          // reaches 3 years in a few dozen searches: a sample of each month, not every sale.
+          const back = Math.min(s.oldest ?? now, (first ? now : j.oldest) - 30 * DAY);
+          save.run(j.key, j.market, first ? s.newest : j.newest, back, +!!(r.next_page && back > floor), first ? now : j.last_at);
         });
       }
     } catch (e) {
