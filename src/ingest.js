@@ -92,7 +92,7 @@ export function makeIngest(db) {
     return { status: 'added', cardId: m.cardId, created: m.created };
   }
 
-  /** x: {source, externalId, title, price, shipping, currency, soldAt, url, kind, status: 'confirmed'|'likely', cardId?, grade?} */
+  /** x: {source, externalId, title, price, shipping, currency, soldAt, url, kind, status: 'confirmed'|'likely', cardId?, grade?, statedGrade?} */
   function sale(x) {
     const bad = problem(x) ?? (Number.isFinite(x.soldAt) && x.soldAt <= Date.now() + 864e5 ? null : 'no usable sale date')
       ?? (x.kind === 'offer' && !x.finalPrice ? 'best offer accepted, real price unknown' : null);
@@ -100,6 +100,11 @@ export function makeIngest(db) {
     const m = x.cardId ? { cardId: x.cardId, grade: x.grade || 'Raw' } : match(x.title);
     if (m.drop) return { status: 'skipped', reason: m.reason };
     if (!m.cardId) return review('sale', x, m.reason);
+    // Some feeds know the grade even when the title leaves it out. If the two disagree, a person decides.
+    if (x.statedGrade && !x.cardId && !(x.statedGrade === 'unknown' ? m.grade !== 'Raw' : `${m.grade} `.startsWith(x.statedGrade + ' '))) {
+      if (m.grade !== 'Raw' || x.statedGrade === 'unknown') return review('sale', x, `title reads as ${m.grade}, the feed says ${x.statedGrade}`);
+      m.grade = x.statedGrade;
+    }
     const price = cents(x.price), ship = x.shipping ? cents(x.shipping) || 0 : 0, status = x.status ?? 'confirmed', key = dedupeKey(x);
     const r = q.sale.run(m.cardId, m.grade, price, ship, x.soldAt, x.source, x.kind ?? 'fixed', safeUrl(x.url), x.title ?? null, key, status);
     if (r.changes) return { status: 'added', cardId: m.cardId };

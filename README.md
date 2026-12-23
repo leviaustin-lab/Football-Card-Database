@@ -29,7 +29,11 @@ They are separate files and never mix. Live starts empty and shows no price unti
 ## Getting real data in
 
 - **eBay listings (free key).** Make a developer account at developer.ebay.com, copy `.env.example` to `.env`, paste in the two keys, run `npm run live`. It has only been tested against sample responses so far, so watch the first run.
-- **eBay sold prices.** Need eBay's approval. Their agreement limits building price averages from eBay data and mixing it with other sites' data. Leave `EBAY_RECORD_SALES=0` until they say yes, or buy the data from a licensed provider. Losing the key would hurt the site far more than waiting.
+- **Past sales (free key).** Make an account at compsapi.com and put the key in `.env` as `COMPSAPI_KEY`. It brings in eBay sales from the last 3 years, plus Fanatics Collect, Goldin, MySlabs and Pristine Auction. The free plan is 100 searches a month, about enough to read every card in the starter catalog once. $9 a month buys 5,000. Things to know:
+  - CompsAPI is not part of eBay and holds no eBay licence. Its terms let us store the sales for good and show them on this site, but not hand out the raw sales in bulk. Never commit them to this public repository or offer them as a download.
+  - It says some eBay prices include the buyer's postage and tax, so a few sales read a little high.
+  - One listing that sold several copies comes back as an average, so those are left out. So are unpaid sales.
+- **Sold prices from eBay itself.** eBay's application form says this access "cannot be granted upon request". Leave `EBAY_RECORD_SALES=0`. Before switching on eBay's own listings next to past sales from another company, check eBay's API agreement: it may not allow showing the two together.
 - **Card shops on Shopify (free).** Ask the shop, then copy `shops.example.json` to `shops.json`, add their address and set `"agreed": true`.
 - **Any spreadsheet (free).** Save it as CSV with the columns in `imports/example.csv`, then `npm run import -- imports/your-file.csv`. Loading the same file twice is safe.
 

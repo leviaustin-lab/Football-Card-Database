@@ -10,4 +10,4 @@ Football card price tracker. Plain JavaScript, Node 22+, built-in SQLite, no dep
 - `public/` files run in both the browser and the server, so no Node-only code there. Escape everything with `esc()`.
 - No scraping of sites that forbid it. New marketplaces need an official feed, a licence or permission.
 - `sport` columns exist on players and sets so other sports can be added later.
-- The repository is public: no keys, no private data.
+- The repository is public: no keys, no private data, and no raw sales from a data provider (their terms forbid handing them out in bulk).

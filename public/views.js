@@ -12,7 +12,7 @@ export const money = (c) => (c == null ? '–' : c >= 100000 ? '$' + Math.round(
 export const day = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const pct = (x) => `${Math.abs(x * 100).toFixed(1)}%`;
 export const change = (x) => (x == null ? '<span class="flat">–</span>' : `<span class="${x >= 0 ? 'up' : 'down'}"><i aria-hidden="true">${x >= 0 ? '▲' : '▼'}</i><span class="sr">${x >= 0 ? 'up' : 'down'} </span>${pct(x)}</span>`);
-const NAMES = { ebay: 'eBay', fanatics: 'Fanatics Collect', comc: 'COMC', myslabs: 'MySlabs', goldin: 'Goldin', heritage: 'Heritage', shop: 'Card shop', file: 'Imported' };
+const NAMES = { ebay: 'eBay', fanatics: 'Fanatics Collect', comc: 'COMC', myslabs: 'MySlabs', goldin: 'Goldin', pristine: 'Pristine Auction', heritage: 'Heritage', shop: 'Card shop', file: 'Imported' };
 export const source = (s) => NAMES[s] ?? (s?.startsWith('shop:') ? s.slice(5) : s);
 export const version = (c) => [c.insert, c.parallel !== 'Base' || !(c.insert || c.auto) ? c.parallel : '', c.auto ? 'Auto' : '', c.relic ? 'Relic' : '', c.run ? `/${c.run}` : ''].filter(Boolean).join(' ');
 export const cardName = (c) => `${c.year} ${c.product} ${c.name}${c.number ? ' #' + c.number : ''}`;
