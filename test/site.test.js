@@ -58,3 +58,10 @@ test('a confirmed sale shows up as the market price', async () => {
   const [, body] = await get('/card/1986-topps-jerry-rice-161');
   assert.match(body, /Market price, PSA 8<\/p><strong class="big">\$30\d\.\d\d/);
 });
+test('the collection page can ask for price history and look up cards', async () => {
+  const [, h] = await get('/api/history?days=30&slugs=1986-topps-jerry-rice-161,nope'), d = JSON.parse(h);
+  assert.deepEqual(Object.keys(d), ['1986-topps-jerry-rice-161']); assert.equal(d['1986-topps-jerry-rice-161']['PSA 8'].length, 31); assert.ok(d['1986-topps-jerry-rice-161']['PSA 8'].at(-1) > 30000);
+  const [code, m] = await get('/api/match?t=' + encodeURIComponent('1986 Topps Jerry Rice #161 PSA 8') + '&t=junk'), r = JSON.parse(m);
+  assert.deepEqual([code, r[0].card.slug, r[0].grade, r[1].card], [200, '1986-topps-jerry-rice-161', 'PSA 8', undefined]);
+  assert.equal((await get('/api/history'))[0], 200); assert.equal((await get('/api/match'))[1], '[]');
+});

@@ -10,6 +10,8 @@ const db = existsSync(ROOT + 'data/demo.db') ? openDb(ROOT + 'data/demo.db') : b
 rmSync(out, { recursive: true, force: true }); mkdirSync(out + 'data', { recursive: true });
 for (const f of readdirSync(ROOT + 'public')) cpSync(ROOT + 'public/' + f, out + f);
 cpSync(ROOT + 'preview/boot.js', out + 'boot.js');
+// The card finder runs in the browser here, and looks for its files in the same places as on the server.
+for (const f of ['src/find-card.js', 'src/parse-title.js', 'src/catalog.js', 'src/text.js', 'public/teams.js']) cpSync(ROOT + f, out + f);
 const lines = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]\n';
 const put = (f, s) => writeFileSync(out + 'data/' + f, s);
 for (const k of ['home', 'movers', 'deals', 'sets', 'about']) put(k + '.json', JSON.stringify(q[k]()));

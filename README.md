@@ -39,7 +39,11 @@ Titles the site can't place with certainty are never guessed at. See them with `
 
 Open a card, choose **Add to my collection**, and enter the grade, how many, and what you paid. The **My collection** page shows what each card cost, its market price now, and your gain or loss.
 
-It is saved in your browser only, so it does not follow you to another device. The server is asked for the prices of those cards, but never told what you paid. Use **Download a copy** and **Load a copy** on that page to back it up or move it. In the demo the values are made up, like every other demo price.
+**Value over time** charts what those cards were worth, next to what you paid. A card joins the line on the day you bought it, or at its first recorded sale if that is later, so an unknown price is never filled in.
+
+**Import from a spreadsheet** adds many cards at once from an Excel (.xlsx) or CSV file. Use one row per card, either with the whole card in a `Card` column or split into `Year`, `Set`, `Player`, `Card #` and `Parallel`, plus `Grade`, `Quantity`, `Price paid` (for one card) and `Date bought`. You see every match before it is added. A row that does not fit one known card for certain is held back, and only cards in the site's own list can be added.
+
+It is saved in your browser only, so it does not follow you to another device. The server is asked for the prices of those cards, and is sent the card names from an import to look them up, but never told what you paid. Use **Download a copy** and **Load a copy** on that page to back it up or move it. In the demo the values are made up, like every other demo price.
 
 ## Commands
 
@@ -82,6 +86,7 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `src/ingest.js` | The one door into the database |
 | `src/sources/` | One file per marketplace |
 | `src/catalog.js` | Sets, parallels, starter cards |
+| `public/value.js`, `public/import.js` | Collection chart numbers, and reading a person's spreadsheet |
 | `public/collection.js` | Cards you own: saving, totals, backup |
 | `public/views.js`, `style.css`, `chart.js` | How it looks |
 | `src/server.js`, `src/queries.js` | Pages and their data |

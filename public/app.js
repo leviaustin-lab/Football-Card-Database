@@ -1,12 +1,15 @@
-import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm } from './views.js';
+import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, importRows } from './views.js';
 import { owned, valued, readMoney, readDate, toBackup, fromBackup } from './collection.js';
 import { flagSales } from './pricing.js';
-import { drawChart } from './chart.js';
+import { drawChart, drawValue } from './chart.js';
+import { openSheet, readSheet, markOwned, EXAMPLE, MAX_ROWS } from './import.js';
 
 // Where data comes from: the server here, or bundled files in the clickable preview.
 let api = {
   search: (q) => fetch('/api/search?q=' + encodeURIComponent(q)).then((r) => r.json()),
   cards: (slugs) => fetch('/api/cards?slugs=' + slugs.join(',')).then((r) => r.json()),
+  history: (slugs, days) => fetch(`/api/history?days=${days}&slugs=${slugs.join(',')}`).then((r) => r.json()),
+  match: (texts) => fetch('/api/match?' + texts.map((t) => 't=' + encodeURIComponent(t)).join('&')).then((r) => r.json()),
   url: (kind, slug) => (slug ? `/${kind}/${slug}` : `/${kind}`),
 };
 export const setApi = (a) => { api = a; };
@@ -63,6 +66,49 @@ async function cardsFor(slugs) {
   return out;
 }
 
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+
+/** The spreadsheet import on the collection page. Calls done() after cards are added. */
+function importSheet(done) {
+  const box = $('#sheetrows'), file = $('#sheetfile'), note = (t) => { $('#sheetnote').textContent = t; }; let rows = [], unused = [], turn = 0;
+  const draw = () => {
+    box.innerHTML = importRows(rows, unused);
+    $$('[data-row]', box).forEach((c) => { c.onchange = () => { rows[c.dataset.row].pick = c.checked; draw(); $(`[data-row="${c.dataset.row}"]`, box).focus(); }; });
+    $$('[data-choose]', box).forEach((s) => { s.onchange = () => {
+      const r = rows[s.dataset.choose]; r.card = r.options.find((c) => c.slug === s.value) ?? null; r.already = !!r.card && markOwned([r], owned.get())[0].already; r.pick = !!r.card && !r.already;
+      draw(); $(`[data-choose="${s.dataset.choose}"]`, box).focus(); }; });
+    $('#sheetcancel').onclick = () => { box.innerHTML = ''; note(''); $('#sheet').focus(); };
+    $('#sheetadd').onclick = () => {
+      const add = rows.filter((r) => r.pick && r.card);
+      if (!owned.set([...owned.get(), ...add.map((r) => ({ id: newId(), slug: r.card.slug, label: `${cardName(r.card)} ${version(r.card)}`, grade: r.grade, qty: r.qty, paid: r.paid, bought: r.bought }))])) return note('This browser blocks saving.');
+      rows = rows.filter((r) => !add.includes(r));
+      note(`Added ${count(add.reduce((n, r) => n + r.qty, 0), 'card')} to your collection.${rows.length ? ` ${count(rows.length, 'row was', 'rows were')} left out and ${rows.length === 1 ? 'is' : 'are'} listed below.` : ''}`);
+      if (rows.length) draw(); else box.innerHTML = '';
+      done(); $('#sheetnote').scrollIntoView({ block: 'center' });
+    };
+  };
+  $('#sheet').onclick = () => file.click();
+  $('#sheetexample').onclick = () => download('card-import-example.csv', EXAMPLE, 'text/csv');
+  file.onchange = async () => {
+    const f = file.files[0], me = ++turn; if (!f) return;
+    box.innerHTML = ''; if (f.size > 10e6) { file.value = ''; return note('That file is too large. Keep it under 10 MB.'); }
+    note('Reading your spreadsheet…');
+    const sheet = await openSheet(new Uint8Array(await f.arrayBuffer())); file.value = ''; if (me !== turn) return;
+    if (!sheet) return note('That file could not be opened. Save it as an Excel (.xlsx) or CSV file and try again.');
+    const read = readSheet(sheet.rows, Date.now(), sheet.shift);
+    if (!read) return note('No column names were found. The first row needs a Card column, or Year, Set and Player columns. Download the example to see how it looks.');
+    if (!read.rows.length) return note('That spreadsheet has column names but no cards under them.');
+    const ask = read.rows.filter((r) => !r.problem);
+    try { for (let i = 0; i < ask.length; i += 15) { const part = ask.slice(i, i + 15), found = await api.match(part.map((r) => r.text)); part.forEach((r, k) => Object.assign(r, found[k])); if (me !== turn) return; } }
+    catch { return note('The cards could not be looked up. Check your connection and try again.'); }
+    if (!box.isConnected) return;
+    unused = read.unused; rows = markOwned(read.rows, owned.get()); rows.forEach((r) => { r.pick = !!r.card && !r.already; });
+    note(`${rows.filter((r) => r.card).length} of ${count(rows.length, 'row')} matched a card.${read.more ? ` Only the first ${MAX_ROWS} rows were read; put the other ${read.more} in a second file.` : ''}`); draw();
+  };
+}
+
 let resize;
 const pages = {
   card(d) {
@@ -82,7 +128,7 @@ const pages = {
     const btn = $('#watchbtn'), paint = () => { const on = watch.get().includes(d.card.slug); btn.setAttribute('aria-pressed', on); btn.textContent = on ? 'Watching' : 'Watch this card'; };
     btn.onclick = () => { const w = watch.get(), on = w.includes(d.card.slug); if (!watch.set(on ? w.filter((s) => s !== d.card.slug) : [...w, d.card.slug])) btn.textContent = 'This browser blocks saving'; else paint(); }; paint();
     const count = () => { const n = owned.get().filter((e) => e.slug === d.card.slug).reduce((a, e) => a + e.qty, 0); $('#ownnote').innerHTML = n ? `You own ${n}. <a href="${esc(api.url('collection'))}">See my collection</a>` : ''; };
-    $('#ownbtn').onclick = () => editOwned({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, qty: 1, paid: null, bought: null }, true, count); count();
+    $('#ownbtn').onclick = () => editOwned({ id: newId(), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, qty: 1, paid: null, bought: null }, true, count); count();
   },
   movers(d) { const go = () => { $('#list').innerHTML = moverRows(d.rows, $('[name=period]:checked').value, $('[name=dir]:checked').value, +$('#min').value); }; $$('.bar input,.bar select').forEach((x) => { x.onchange = go; }); go(); },
   player(d) {
@@ -91,17 +137,28 @@ const pages = {
     $$('.bar input,.bar select').forEach((x) => { x.onchange = go; }); go();
   },
   async collection(d) {
+    let rows = [], days = 365, turn = 0, last = null;
+    const paint = () => { const b = $('#valuechart'); if (b && last) drawValue(b, rows, last.history, { days: last.days, now: last.now, demo: d.mode === 'demo' }); };
+    const chart = async () => {
+      const me = ++turn, want = [...new Set(rows.filter((r) => r.card).map((r) => r.slug))], history = {}, now = Date.now();
+      try { for (let i = 0; i < want.length; i += 50) Object.assign(history, await api.history(want.slice(i, i + 50), days)); } catch { if (me === turn && $('#valuechart')) $('#valuechart').innerHTML = '<p class="cap">The chart could not load. Check your connection and reload.</p>'; return; }
+      if (me === turn) { last = { history, days, now }; paint(); }
+    };
     const show = async () => {
       const mine = owned.get(); let cards = [];
       try { cards = await cardsFor(mine.map((e) => e.slug)); } catch { if ($('#owned')) $('#owned').innerHTML = '<p>Prices could not load. Your cards are still saved. Check your connection and reload.</p>'; return; }
       const box = $('#owned'); if (!box) return;
-      box.innerHTML = collectionRows(valued(mine, cards), d.mode);
+      rows = valued(mine, cards); box.innerHTML = collectionRows(rows, d.mode);
+      $$('[name=range]', box).forEach((r) => { r.checked = +r.value === days; r.onchange = () => { days = +r.value; chart(); }; });
+      if (mine.length) chart(); else turn++;
       $$('[data-edit]', box).forEach((b) => { b.onclick = () => editOwned(mine.find((e) => e.id === b.dataset.edit), false, show); });
     };
     const note = (t) => { $('#backupnote').textContent = t; }, file = $('#restorefile');
-    $('#backup').onclick = () => { const mine = owned.get(); if (!mine.length) return note('There are no cards to download yet.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toBackup(mine)], { type: 'application/json' })); a.download = 'my-card-collection.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); note('Copy downloaded.'); };
+    $('#backup').onclick = () => { const mine = owned.get(); if (!mine.length) return note('There are no cards to download yet.'); download('my-card-collection.json', toBackup(mine), 'application/json'); note('Copy downloaded.'); };
     $('#restore').onclick = () => file.click();
     file.onchange = async () => { const f = file.files[0]; if (!f) return; const r = fromBackup(await f.text(), owned.get()); file.value = ''; if (!r) return note('That file is not a collection copy from this site.'); if (!owned.set(r.all)) return note('This browser blocks saving.'); note(r.added ? `Added ${r.added} ${r.added === 1 ? 'entry' : 'entries'}.` : 'Everything in that copy is already here.'); show(); };
+    importSheet(show);
+    let w = $('#owned').clientWidth; resize = new ResizeObserver(() => { const n = $('#owned')?.clientWidth; if (n && n !== w) { w = n; paint(); } }); resize.observe($('#owned'));
     await show();
   },
   async watchlist() { const s = watch.get(); if (s.length) { const c = await api.cards(s); if (c.length && $('#watch')) $('#watch').innerHTML = cardGrid(c, 'price'); } },

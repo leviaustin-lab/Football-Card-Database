@@ -1,20 +1,50 @@
 // Price chart: one dot per sale, a line for the market price, and a bar per period for how many sold.
 import { DAY, flagSales, priceLine, priceAt } from './pricing.js';
+import { valueSeries } from './value.js';
 import { esc, money, day, gradeSort } from './views.js';
 
 const nice = (lo, hi, n = 5) => { const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].find((m) => m * p >= raw) * p; const out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(v); return out; };
 const axisMoney = (c) => { const v = c / 100; return v >= 10000 ? `$${+(v / 1000).toFixed(1)}K` : v >= 100 || Number.isInteger(v) ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`; };
 const toSales = (rows) => rows.map(([t, p, s, , , , likely]) => ({ t, v: p + s, likely: !!likely }));
 
+/** Dates along the bottom, spaced to suit the period and the width. */
+function dates(from, now, x, { W, L, R, H }) {
+  const months = [], span = (now - from) / DAY;
+  if (span <= 45) for (let t = now, step = Math.max(1, Math.ceil(span / 6.5)); t > from; t -= step * DAY) months.push([t, new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]);
+  else { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(1); const step = Math.max(1, Math.ceil(span / 30 / Math.max(3, Math.floor(W / 95)))); for (; +d > from; d.setMonth(d.getMonth() - step)) months.push([+d, d.toLocaleDateString('en-US', span > 330 ? { month: 'short', year: '2-digit' } : { month: 'short' }).replace(/ (\d\d)$/, " '$1")]); }
+  return months.filter(([t]) => x(t) > L + 12 && x(t) < W - R + 1).map(([t, n]) => `<text x="${Math.min(x(t), W - 24)}" y="${H - 6}" text-anchor="middle">${n}</text>`).join('');
+}
+
+/** The collection's value over time, with what was paid for the same cards when that is known for all of them. */
+export function drawValue(box, rows, history, { days, now, demo }) {
+  const pts = valueSeries(rows, history, days, now), sample = demo ? 'Sample value' : 'Value';
+  if (pts.length < 2) { box.innerHTML = `<p class="cap">${pts.length ? 'The chart starts once there is more than one point in time to show. Check back in a few days.' : 'None of these cards has a market price in this period yet.'}</p>`; return; }
+  const W = Math.max(280, box.clientWidth), L = 56, R = 14, T = 14, B = 26, H = Math.round(Math.min(340, Math.max(240, W * 0.36)));
+  // With few days owned the chart starts at the first purchase, not with an empty stretch.
+  const from = pts[0].t, end = pts.at(-1), paid = pts.every((p) => p.cost != null) && end.cost > 0;
+  const all = pts.flatMap((p) => (paid ? [p.value, p.cost] : [p.value])), x = (t) => L + ((t - from) / (end.t - from)) * (W - L - R);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo || hi * 0.2 || 100) * 0.1; lo = Math.max(0, lo - pad); hi += pad;
+  const y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B), at = (p, k) => `${x(p.t).toFixed(1)} ${y(p[k]).toFixed(1)}`;
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${at(p, 'value')}`).join(''), steps = pts.map((p, i) => (i ? `H${x(p.t).toFixed(1)}V${y(p.cost).toFixed(1)}` : `M${at(p, 'cost')}`)).join('');
+  const early = rows.some((r) => r.value != null && r.bought == null), pick = pts.filter((_, i) => (pts.length - 1 - i) % Math.ceil(pts.length / 12) === 0).reverse();
+  box.innerHTML = `${paid ? `<p class="legend"><span><i style="background:var(--s1)"></i>${sample}</span><span><i style="background:var(--s2)"></i>You paid</span></p>` : ''}<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${sample} of your collection from ${day(from)}, ${money(pts[0].value)}, to today, ${money(end.value)}. Use the arrow keys to read other days.">${nice(lo, hi).map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${axisMoney(v)}</text>`).join('')}${dates(from, end.t, x, { W, L, R, H })}
+${paid ? `<path d="${steps}" fill="none" stroke="var(--s2)" stroke-width="2"/>` : ''}<path d="${line}" fill="none" stroke="var(--s1)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><line class="hair" y1="${T}" y2="${H - B}" stroke="var(--dim)" hidden/><circle class="dot" r="6" fill="var(--s1)" stroke="var(--bg)" stroke-width="2" hidden/></svg><div class="tip" hidden></div>
+<p class="cap">${demo ? 'Sample prices, not real ones. ' : ''}A card joins the line on the day you bought it, or at its first recorded sale if that is later.${early ? ' Cards with no purchase date count for the whole period.' : ''}${paid ? '' : ' Enter what you paid for every card to see that line too.'}</p>
+<details><summary>Show these numbers as a table</summary><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th class="r">Cards</th><th class="r">${sample}</th>${paid ? '<th class="r">You paid</th>' : ''}</tr></thead><tbody>${pick.map((p) => `<tr><td>${day(p.t)}</td><td class="r">${p.qty}</td><td class="r"><b>${money(p.value)}</b></td>${paid ? `<td class="r">${money(p.cost)}</td>` : ''}</tr>`).join('')}</tbody></table></div></details>`;
+  const dot = box.querySelector('.dot');
+  hover(box, W, (px) => {
+    const t = from + ((px - L) / (W - L - R)) * (end.t - from), p = pts.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+    dot.setAttribute('cx', x(p.t)); dot.setAttribute('cy', y(p.value));
+    return { x: x(p.t), y: y(p.value), html: `<b>${money(p.value)}</b>${sample}, ${day(p.t)}${paid ? `<br>You paid ${money(p.cost)}` : ''}<br>${p.qty} ${p.qty === 1 ? 'card' : 'cards'}` };
+  });
+}
+
 export function drawChart(box, data, grade, { range, view }) {
   const W = Math.max(280, box.clientWidth), now = Date.now(), L = 56, R = view === 'compare' ? 92 : 14, H = Math.round(Math.min(380, Math.max(260, W * 0.45))), T = 14, B = 26, VH = view === 'compare' ? 0 : 58;
   const flagged = flagSales(toSales(data.sales[grade]));
   const from = range ? now - range * DAY : Math.min(...flagged.map((s) => s.t)) - DAY;
   const x = (t) => L + ((t - from) / (now - from)) * (W - L - R);
-  const months = []; const span = (now - from) / DAY;
-  if (span <= 45) for (let t = now; t > from; t -= 7 * DAY) months.push([t, new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]);
-  else { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(1); const step = Math.max(1, Math.ceil(span / 30 / Math.max(3, Math.floor(W / 95)))); for (; +d > from; d.setMonth(d.getMonth() - step)) months.push([+d, d.toLocaleDateString('en-US', span > 330 ? { month: 'short', year: '2-digit' } : { month: 'short' }).replace(/ (\d\d)$/, " '$1")]); }
-  const ticksX = months.filter(([t]) => x(t) > L + 12 && x(t) < W - R + 1).map(([t, n]) => `<text x="${Math.min(x(t), W - 24)}" y="${H - 6}" text-anchor="middle">${n}</text>`).join('');
+  const span = (now - from) / DAY, ticksX = dates(from, now, x, { W, L, R, H });
   const grid = (ts, y, f) => ts.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${f(v)}</text>`).join('');
   const path = (pts, y) => pts.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join('');
 

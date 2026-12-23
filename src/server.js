@@ -7,6 +7,7 @@ import { loadEnv, openLive } from './open.js';
 import { makeQueries } from './queries.js';
 import { syncAll } from './sync.js';
 import { views, frame, pageTitle, esc } from '../public/views.js';
+import { RANGES } from '../public/value.js';
 
 const TYPES = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
 export const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600&display=swap">';
@@ -47,6 +48,8 @@ export function makeServer(db) {
       if (kind === 'api') {
         if (slug === 'search') return send(200, 'application/json', JSON.stringify(q.search(text)));
         if (slug === 'cards') return send(200, 'application/json', JSON.stringify(q.cards((url.searchParams.get('slugs') || '').split(','))));
+        if (slug === 'history') { const days = +url.searchParams.get('days'); return send(200, 'application/json', JSON.stringify(q.history((url.searchParams.get('slugs') || '').split(','), RANGES.includes(days) ? days : 365))); }
+        if (slug === 'match') return send(200, 'application/json', JSON.stringify(q.match(url.searchParams.getAll('t'))));
         return send(404, 'application/json', '{"error":"not found"}');
       }
       if (kind === '') return page('home', cached('home', () => q.home()));
