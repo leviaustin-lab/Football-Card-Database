@@ -1,6 +1,8 @@
 // Runs the site without a server, from the data files beside this page.
 import { views, frame, pageTitle, setLinks } from './views.js';
 import { start, setApi } from './app.js';
+import { priceHistory } from './value.js';
+import { findCard } from './src/find-card.js';
 
 setLinks((kind, slug) => '#' + (slug ? `${kind}-${slug}` : kind));
 const load = (f) => fetch('data/' + f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
@@ -36,7 +38,20 @@ function draw(page, d) {
   document.getElementById('app').innerHTML = frame(page, views[page](d), d);
   document.title = pageTitle(page, d); scrollTo(0, 0); start(page, d);
 }
-setApi({ search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => (s ? `#${k}-${s}` : `#${k}`), submit: (q) => draw('search', { q, ...search(q, 40) }) });
+async function history(slugs, days) {
+  const now = Date.now(), out = {};
+  await Promise.all(slugs.filter((s) => where[s] != null).map(async (slug) => {
+    const d = (await once(`cards-${where[slug]}.json`)).find((x) => x.card.slug === slug);
+    out[slug] = Object.fromEntries(Object.entries(d.sales).map(([g, rows]) => [g, priceHistory(rows.map(([t, p, s, , , , likely]) => ({ t, v: p + s, likely: !!likely })), days, now)]));
+  }));
+  return out;
+}
+let names;
+function match(texts) {
+  if (!names) { names = new Map(); for (const p of players) names.set(p.key, (names.get(p.key) || 0) + 1); }
+  return texts.map((t) => findCard(t, names, () => cards));
+}
+setApi({ history, match: async (texts) => match(texts), search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => (s ? `#${k}-${s}` : `#${k}`), submit: (q) => draw('search', { q, ...search(q, 40) }) });
 
 const base = await load('index.json');
 ({ cards, where, mode } = base);

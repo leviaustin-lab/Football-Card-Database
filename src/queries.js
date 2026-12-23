@@ -3,6 +3,8 @@ import { nameKey, norm } from './text.js';
 import { flagSales, priceLine, DAY } from '../public/pricing.js';
 import { coverage } from './sources/registry.js';
 import { getMeta } from './db.js';
+import { priceHistory } from '../public/value.js';
+import { findCard } from './find-card.js';
 
 const CARD = `c.id,c.slug,c.number,c.parallel,c.insert_name "insert",c.print_run run,c.auto,c.relic,c.rookie rc,c.team,c.verified,
   p.slug player,p.name,p.pos,s.year,s.product,s.slug "set"`;
@@ -21,6 +23,7 @@ export function makeQueries(db) {
   };
   const rows = (where, order, limit, ...args) => db.prepare(`SELECT ${CARD},x.grade,x.price,x.confidence,x.n30,x.chg7,x.chg30,x.chg90
     ${FROM} JOIN prices x ON x.card_id=c.id WHERE ${where} ORDER BY ${order} LIMIT ${limit}`).all(...args).map(({ id, ...r }) => r);
+  let shared; const names = () => (shared ??= new Map(db.prepare("SELECT key,count(*) n FROM players WHERE sport='football' GROUP BY key").all().map((r) => [r.key, r.n])));
   const base = () => ({ mode: getMeta(db, 'mode'), refreshed: +(getMeta(db, 'refreshed') || 0) });
 
   const deals = (limit) => db.prepare(`SELECT ${CARD},l.grade,l.price+coalesce(l.shipping,0) ask,l.source,l.url,x.price,x.confidence
@@ -75,6 +78,17 @@ export function makeQueries(db) {
         siblings: withGrades(db.prepare(`SELECT ${CARD} ${FROM} WHERE c.player_id=(SELECT player_id FROM cards WHERE id=?) AND c.id<>? ORDER BY (c.set_id=(SELECT set_id FROM cards WHERE id=?)) DESC,s.year LIMIT 12`).all(id, id, id)),
       };
     },
+    /** {slug: {grade: prices over time}}, for the value chart on the collection page. */
+    history(slugs, days, now = Date.now()) {
+      const out = {};
+      for (const slug of slugs.slice(0, 50)) {
+        const id = db.prepare('SELECT id FROM cards WHERE slug=?').get(slug)?.id; if (!id) continue;
+        out[slug] = Object.fromEntries(gradesQ().all(id).map((g) => [g.grade, priceHistory(salesQ().all(id, g.grade).map((s) => ({ t: s.t, v: s.price + s.ship, likely: s.status === 'likely' })), days, now)]));
+      }
+      return out;
+    },
+    /** Which known card each line of text means. Read only: a person's own spreadsheet never adds cards to the site. */
+    match: (texts) => texts.slice(0, 20).map((t) => findCard(t.slice(0, 200), names(), (key) => db.prepare(`SELECT ${CARD} ${FROM} WHERE p.key=? AND p.sport='football' ORDER BY s.year,s.product,c.id`).all(key).map(({ id, ...c }) => c))),
     cards: (slugs) => withGrades(slugs.slice(0, 200).map((s) => db.prepare(`SELECT ${CARD} ${FROM} WHERE c.slug=?`).get(s)).filter(Boolean)),
     /** Understands "mahomes", "2017 prizm mahomes silver", "josh allen 205". */
     search(text, limit = 8) {
