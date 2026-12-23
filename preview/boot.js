@@ -25,7 +25,7 @@ async function show() {
   let page = kind, d = null;
   try {
     if (['home', 'movers', 'deals', 'sets', 'about'].includes(kind)) d = await once(kind + '.json');
-    else if (kind === 'watchlist' || kind === 'collection') d = {};
+    else if (['watchlist', 'collection', 'alerts'].includes(kind)) d = {};
     else if (kind === 'card' && where[slug] != null) d = (await once(`cards-${where[slug]}.json`)).find((x) => x.card.slug === slug);
     else if (kind === 'player') { const p = players.find((x) => x.slug === slug); if (p) d = { player: p, cards: cards.filter((c) => c.player === slug) }; }
     else if (kind === 'set') { const cs = cards.filter((c) => c.set === slug); if (cs.length) d = { set: cs[0], cards: cs }; }
