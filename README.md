@@ -28,7 +28,7 @@ They are separate files and never mix. Live starts empty and shows no price unti
 
 ## The site online
 
-The demo is published by GitHub Pages at https://leviaustin-lab.github.io/football-card-database/. Every change merged to `main` goes online by itself after the tests pass, usually within a few minutes, and it is rebuilt daily so the sample dates stay current. Search engines are asked not to list it while the prices are made up.
+The demo is published by GitHub Pages at https://leviaustin-lab.github.io/Football-Card-Database/. Every change merged to `main` goes online by itself after the tests pass, usually within a few minutes, and it is rebuilt daily so the sample dates stay current. Search engines are asked not to list it while the prices are made up.
 
 To turn it on, the repository owner does this once: **Settings > Pages > Build and deployment > Source > GitHub Actions**. Then, under **Actions > Put the site online**, click **Run workflow**.
 
