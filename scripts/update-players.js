@@ -12,7 +12,7 @@ const rows = parseCsv(text)
     id: r.gsis_id || r.esb_id,
     name: r.display_name.trim(),
     pos: r.position,
-    college: (r.college_name || '').split(';')[0].trim(),
+    college: (r.college_name || '').split(';')[0].trim().replace(/^NA$/, ''),
     first: r.rookie_season,
     last: r.last_season,
     team: r.latest_team,
