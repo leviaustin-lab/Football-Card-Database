@@ -26,6 +26,14 @@ This is the **demo**: real players and cards, made-up prices, with a yellow bann
 
 They are separate files and never mix. Live starts empty and shows no price until it has real sales.
 
+## The site online
+
+The demo is published by GitHub Pages at https://leviaustin-lab.github.io/Football-Card-Database/. Every change merged to `main` goes online by itself after the tests pass, usually within a few minutes, and it is rebuilt daily so the sample dates stay current. Search engines are asked not to list it while the prices are made up.
+
+To turn it on, the repository owner does this once: **Settings > Pages > Build and deployment > Source > GitHub Actions**. Then, under **Actions > Put the site online**, click **Run workflow**.
+
+GitHub Pages only holds plain files, so this is the demo. The live site, with real prices arriving on a timer, will need a host that keeps a server and its database running.
+
 ## Getting real data in
 
 - **eBay listings (free key).** Make a developer account at developer.ebay.com, copy `.env.example` to `.env`, paste in the two keys, run `npm run live`. It has only been tested against sample responses so far, so watch the first run.
