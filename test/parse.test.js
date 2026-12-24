@@ -78,3 +78,13 @@ test('unusable rows never reach prices', () => {
   assert.equal(ing.listing({ ...base, externalId: '5', url: 'javascript:alert(1)' }).status, 'added');
   assert.equal(db.prepare("SELECT url FROM listings WHERE external_id='5'").get().url, null);
 });
+
+test('early players: vintage cards find them, newer cards never do', () => {
+  const who = (t) => { const m = ing.match(t); return m.cardId ? db.prepare('SELECT p.id FROM cards c JOIN players p ON p.id=c.player_id WHERE c.id=?').get(m.cardId).id : m.reason; };
+  assert.equal(who('1955 Bowman Lou Groza #37 Cleveland Browns'), 'E-lou-groza-1924-01-25');
+  assert.equal(who('2025 Panini Prizm Lou Groza #37'), 'no known player in the title');
+  // "Red Davis" played long ago; here red is the colour and the player is Davis Mills.
+  assert.equal(who('2021 Panini Prizm Red Davis Mills #350 RC'), db.prepare("SELECT id FROM players WHERE slug='davis-mills'").get().id);
+  // Two Jim Kellys: an end in the 1960s and the Bills quarterback.
+  assert.equal(who('1987 Topps Jim Kelly #362 Bills'), db.prepare("SELECT id FROM players WHERE slug='jim-kelly'").get()?.id ?? '00-0009111');
+});

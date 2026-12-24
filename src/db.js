@@ -1,9 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv } from './csv.js';
 import { nameKey, slugify } from './text.js';
+import { EARLY } from './early-players.js';
 import { KEY_CARDS, PARALLELS, PRODUCTS } from './catalog.js';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -71,14 +73,18 @@ export const setMeta = (db, k, v) => db.prepare('INSERT INTO meta VALUES(?,?) ON
 
 const int = (v) => (v === '' || v == null || Number.isNaN(+v) ? null : Math.round(+v));
 
-/** Reads both player files. The free NFL file only starts in 1974, so legends.csv corrects and adds older careers. */
+/** Changes whenever either player file does, so a running site knows to load them again. */
+export const playersVersion = () => createHash('sha1').update(readFileSync(ROOT + 'data/players.csv')).update(readFileSync(ROOT + 'data/legends.csv')).digest('hex');
+
+/** Reads both player files. legends.csv is checked by hand, so it corrects the free NFL data and adds who is missing. */
 export function readPlayers() {
   const all = parseCsv(readFileSync(ROOT + 'data/players.csv', 'utf8'));
   const byName = new Map();
   for (const p of all) (byName.get(p.name) ?? byName.set(p.name, []).get(p.name)).push(p);
   for (const l of parseCsv(readFileSync(ROOT + 'data/legends.csv', 'utf8'))) {
-    const same = (byName.get(l.name) || []).find((p) => p.first === '1974' && +l.first < 1974 && +l.last >= 1974);
-    if (same) Object.assign(same, { first: l.first, last: l.last, team: l.team, college: l.college });
+    const same = (byName.get(l.name) || []).find((p) => +p.first <= +l.last && +p.last >= +l.first);
+    // Legends had their own ids before the older players were added. Those stay, so saved data keeps pointing at them.
+    if (same) Object.assign(same, { id: same.id.startsWith(EARLY) ? l.id : same.id, first: l.first, last: l.last, team: l.team, college: l.college });
     else all.push({ ...l, draft_year: '', draft_round: '', draft_pick: '' });
   }
   return all;
@@ -86,8 +92,10 @@ export function readPlayers() {
 
 export function loadPlayers(db) {
   const players = readPlayers();
+  // Early players go last and never change the address of anyone else.
+  players.sort((a, b) => a.id.startsWith(EARLY) - b.id.startsWith(EARLY));
   const count = new Map();
-  for (const p of players) count.set(slugify(p.name), (count.get(slugify(p.name)) || 0) + 1);
+  for (const p of players) if (!p.id.startsWith(EARLY)) count.set(slugify(p.name), (count.get(slugify(p.name)) || 0) + 1);
   const used = new Set();
   const ins = db.prepare(`INSERT INTO players(id,slug,name,key,pos,college,first,last,team,draft_year,draft_round,draft_pick)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,key=excluded.key,pos=excluded.pos,
@@ -100,13 +108,14 @@ export function loadPlayers(db) {
       let slug = slugOf.get(p.id); // never change a published address
       if (!slug) {
         const base = slugify(p.name) || slugify(p.id);
-        slug = count.get(base) > 1 ? slugify(`${p.name} ${p.pos} ${p.first}`) : base;
+        slug = count.get(base) > (p.id.startsWith(EARLY) ? 0 : 1) || used.has(base) ? slugify(`${p.name} ${p.pos} ${p.first}`) : base;
         if (used.has(slug)) slug = slugify(`${slug} ${p.id}`);
         used.add(slug);
       }
       ins.run(p.id, slug, p.name, nameKey(p.name), p.pos, p.college, int(p.first), int(p.last), p.team, int(p.draft_year), int(p.draft_round), int(p.draft_pick));
     }
   });
+  setMeta(db, 'players', playersVersion());
   return players.length;
 }
 

@@ -4,6 +4,7 @@ import { flagSales, priceLine, DAY } from '../public/pricing.js';
 import { coverage } from './sources/registry.js';
 import { getMeta } from './db.js';
 import { priceHistory } from '../public/value.js';
+import { EARLY } from './early-players.js';
 import { findCard } from './find-card.js';
 
 const CARD = `c.id,c.slug,c.number,c.parallel,c.insert_name "insert",c.print_run run,c.auto,c.relic,c.rookie rc,c.team,c.verified,
@@ -23,7 +24,12 @@ export function makeQueries(db) {
   };
   const rows = (where, order, limit, ...args) => db.prepare(`SELECT ${CARD},x.grade,x.price,x.confidence,x.n30,x.chg7,x.chg30,x.chg90
     ${FROM} JOIN prices x ON x.card_id=c.id WHERE ${where} ORDER BY ${order} LIMIT ${limit}`).all(...args).map(({ id, ...r }) => r);
-  let shared; const names = () => (shared ??= new Map(db.prepare("SELECT key,count(*) n FROM players WHERE sport='football' GROUP BY key").all().map((r) => [r.key, r.n])));
+  // Early players only count once they have a card, so their names never get in the way of newer ones. Read again after each refresh.
+  let shared, at; const names = () => {
+    const now = getMeta(db, 'refreshed') ?? '';
+    if (now !== at) { at = now; shared = new Map(db.prepare(`SELECT key,count(*) n FROM players WHERE sport='football' AND (id NOT LIKE '${EARLY}%' OR id IN (SELECT player_id FROM cards)) GROUP BY key`).all().map((r) => [r.key, r.n])); }
+    return shared;
+  };
   const base = () => ({ mode: getMeta(db, 'mode'), refreshed: +(getMeta(db, 'refreshed') || 0) });
 
   const deals = (limit) => db.prepare(`SELECT ${CARD},l.grade,l.price+coalesce(l.shipping,0) ask,l.source,l.url,x.price,x.confidence
