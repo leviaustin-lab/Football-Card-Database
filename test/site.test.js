@@ -52,6 +52,15 @@ test('eBay: listings come in, sales are only recorded once that is switched on',
   await run(later);
   assert.equal(count("sales WHERE source='ebay' AND status='confirmed'"), 1);
 });
+test('eBay searches also reach players who have no cards yet, current players first', async () => {
+  const d = openDb(':memory:'), asked = []; seedCatalog(d);
+  process.env.EBAY_CALLS_PER_SYNC = '10';
+  try {
+    await ebay.sync({ db: d, ingest: makeIngest(d), touched: new Set(), fetchFn: async (u) => { if (u.includes('/item_summary/')) asked.push(u); return reply(u.includes('/oauth2/') ? { access_token: 't', expires_in: 7200 } : { itemSummaries: [] }); } });
+  } finally { process.env.EBAY_CALLS_PER_SYNC = '4'; }
+  const fresh = d.prepare('SELECT last FROM players WHERE last_synced>0 AND id NOT IN (SELECT player_id FROM cards)').all();
+  assert.equal(asked.length, 7); assert.equal(fresh.length, 3); assert.ok(fresh.every((p) => p.last >= 2026));
+});
 test('a confirmed sale shows up as the market price', async () => {
   for (let i = 0; i < 5; i++) ingest.sale({ source: 'file', externalId: 's' + i, title: '1986 Topps Jerry Rice #161 PSA 8', price: 300 + i, shipping: 5, soldAt: Date.now() - i * 864e5 });
   refreshPrices(db);

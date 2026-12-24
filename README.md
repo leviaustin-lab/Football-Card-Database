@@ -39,6 +39,8 @@ Titles the site can't place with certainty are never guessed at. See them with `
 
 Open a card, choose **Add to my collection**, and enter the grade, how many, and what you paid. The **My collection** page shows what each card cost, its market price now, and your gain or loss.
 
+Choose **Record sale** when you sell a card, including deals made in person. It moves to **Sold cards** with its profit or loss, and selling some of several copies keeps the rest. You can note how and where you bought or sold it. These deals are a person's own notes: they are never sent to the server and never count towards a market price.
+
 **Value over time** charts what those cards were worth, next to what you paid. A card joins the line on the day you bought it, or at its first recorded sale if that is later, so an unknown price is never filled in.
 
 **Import from a spreadsheet** adds many cards at once from an Excel (.xlsx) or CSV file. Use one row per card, either with the whole card in a `Card` column or split into `Year`, `Set`, `Player`, `Card #` and `Parallel`, plus `Grade`, `Quantity`, `Price paid` (for one card) and `Date bought`. You see every match before it is added. A row that does not fit one known card for certain is held back, and only cards in the site's own list can be added.
@@ -78,10 +80,10 @@ Never commit `.env`. It holds your keys, and this repository is public.
 
 ## What is in here and what is missing
 
-- **Players:** 26,500 from the free nflverse list (1974 to today) plus a hand-picked set of earlier legends. Most players whose careers ended before 1974 are missing.
+- **Players:** 34,700, everyone on an NFL roster from 1920 to today in the free nflverse data, including the AFL and AAFC. `data/legends.csv` holds hand-checked corrections. Players from before 1974 have no college listed, and about 2,400 of them show no team because theirs folded.
 - **Cards:** a starter catalog of 154 well-known cards. The catalog grows by itself as listings and sales come in; those cards are marked "not yet checked". A complete list of every card ever printed needs a licensed checklist.
 - **Buying and selling on the site itself** is not built.
-- **Before launch:** check the nflverse terms for commercial use, get permission for any real card photos, and move the database to a host with backups.
+- **Before launch:** get permission for any real card photos, and move the database to a host with backups.
 
 ## Map of the code
 
@@ -98,4 +100,4 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `public/views.js`, `style.css`, `chart.js` | How it looks |
 | `src/server.js`, `src/queries.js` | Pages and their data |
 
-Player data: [nflverse](https://github.com/nflverse/nflverse-data).
+Player data: adapted from [nflverse](https://github.com/nflverse/nflverse-data), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Commercial use is fine as long as this credit stays.
