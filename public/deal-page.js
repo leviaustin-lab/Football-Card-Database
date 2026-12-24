@@ -82,13 +82,13 @@ export function tradeAnswer(give, get) {
     + `<div class="bars">${bar('You give', give.total)}${bar('You get', get.total)}</div>` + facts([['For each $1 you give, you get', money((get.total / give.total) * 100)]]);
 }
 
-/** Runs the page. tools: { api, add(entry, done) } from app.js. */
-export async function dealPage(d, { api, add }) {
+/** Runs the page. tools from app.js: api, add(entry, done) and sold(entry, card, start, done). */
+export async function dealPage(d, { api, add, sold }) {
   const root = document.querySelector('.check'), $ = (s) => root.querySelector(s), S = savedDeal(), demo = d.mode === 'demo';
   const cards = new Map(), recent = new Map(); let added = '';
   const keep = (list) => list.forEach((c) => cards.set(c.slug, c));
   const name = (c) => `<b>${esc(c.name)}</b><small>${esc(`${c.year} ${c.product}${c.number ? ' #' + c.number : ''}`)}</small>`;
-  const paidFor = (x) => owned.get().find((e) => !e.sale && e.slug === x.slug && e.grade === x.grade && e.paid != null)?.paid;
+  const mine = (x) => owned.get().filter((e) => !e.sale && e.slug === x.slug && e.grade === x.grade);
 
   const answer = () => {
     saveDeal(S);
@@ -98,9 +98,12 @@ export async function dealPage(d, { api, add }) {
     }
     const c = S.card && cards.get(S.card.slug);
     if (!c) { $('#answer').innerHTML = verdict('none', 'Pick a card', `Then enter ${S.mode === 'buy' ? 'what the seller wants' : 'what you are being offered'}.`); $('#next').innerHTML = ''; return; }
-    $('#answer').innerHTML = priceAnswer(S.mode, c, S.card.grade, S[S.mode], recent.get(c.slug)?.[S.card.grade], { demo, paid: paidFor(S.card) });
-    $('#next').innerHTML = added ? `<p class="note" role="status">${added} <a href="${esc(api.url('collection'))}">See my collection</a></p>` : S.mode === 'buy' && readMoney(S.buy) ? '<button class="btn solid" id="bought">I bought it, add it to my collection</button>' : '';
-    const b = $('#bought'); if (b) b.onclick = () => add({ slug: c.slug, label: `${cardName(c)} ${version(c)}`, grade: S.card.grade, qty: 1, paid: readMoney(S.buy), bought: Date.now() }, () => { added = 'Added.'; answer(); });
+    const own = mine(S.card), price = readMoney(S[S.mode]);
+    $('#answer').innerHTML = priceAnswer(S.mode, c, S.card.grade, S[S.mode], recent.get(c.slug)?.[S.card.grade], { demo, paid: own.length === 1 ? own[0].paid : null });
+    $('#next').innerHTML = added ? `<p class="note" role="status">${added} <a href="${esc(api.url('collection'))}">See my collection</a></p>` : !price ? '' : S.mode === 'buy' ? '<button class="btn solid" id="bought">I bought it, add it to my collection</button>'
+      : own.length ? own.map((e, i) => `<button class="btn solid" data-sold="${i}">${own.length === 1 ? 'I sold it, record the sale' : `I sold the one ${e.paid == null ? 'with no price entered' : `I paid ${short(e.paid)} for`}`}</button>`).join('') : '<p class="src">If this card were in your collection, you could record the sale here.</p>';
+    const b = $('#bought'); if (b) b.onclick = () => add({ slug: c.slug, label: `${cardName(c)} ${version(c)}`, grade: S.card.grade, qty: 1, paid: price, bought: Date.now(), via: 'person', note: null }, () => { added = 'Added.'; answer(); });
+    root.querySelectorAll('[data-sold]').forEach((x) => { x.onclick = () => sold(own[x.dataset.sold], c, { price, via: 'person' }, () => { added = 'Sale recorded.'; answer(); }); });
   };
   const loadRecent = async () => {
     const slug = S.card?.slug; if (!slug || !cards.has(slug) || recent.has(slug)) return;

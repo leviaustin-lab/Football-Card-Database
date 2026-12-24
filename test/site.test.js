@@ -15,7 +15,7 @@ const server = makeServer(db).listen(0); after(() => server.close());
 const get = async (p) => { const r = await fetch(`http://localhost:${server.address().port}${p}`); return [r.status, await r.text()]; };
 
 test('empty live site works on every page and shows no invented prices', async () => {
-  for (const p of ['/', '/movers', '/deals', '/sets', '/players/m', '/watchlist', '/collection', '/check', '/about', '/player/tom-brady', '/card/2017-panini-prizm-patrick-mahomes-269', '/search?q=mahomes']) {
+  for (const p of ['/', '/movers', '/deals', '/sets', '/players/m', '/watchlist', '/collection', '/alerts', '/check', '/about', '/player/tom-brady', '/card/2017-panini-prizm-patrick-mahomes-269', '/search?q=mahomes']) {
     const [code, body] = await get(p); assert.equal(code, 200, p); assert.ok(!body.includes('Sample data'), p); assert.ok(!/\$\d/.test(body.split('<main')[1].split('</main>')[0].replace('about $5 postage', '').replace('a $20 card with $5 shipping cost the buyer $25', '').replace(/<select id="min">.*?<\/select>/, '')), p);
   }
 });
@@ -51,6 +51,15 @@ test('eBay: listings come in, sales are only recorded once that is switched on',
   db.exec("UPDATE listings SET status='active',last_seen=0 WHERE source='ebay'"); process.env.EBAY_RECORD_SALES = '1';
   await run(later);
   assert.equal(count("sales WHERE source='ebay' AND status='confirmed'"), 1);
+});
+test('eBay searches also reach players who have no cards yet, current players first', async () => {
+  const d = openDb(':memory:'), asked = []; seedCatalog(d);
+  process.env.EBAY_CALLS_PER_SYNC = '10';
+  try {
+    await ebay.sync({ db: d, ingest: makeIngest(d), touched: new Set(), fetchFn: async (u) => { if (u.includes('/item_summary/')) asked.push(u); return reply(u.includes('/oauth2/') ? { access_token: 't', expires_in: 7200 } : { itemSummaries: [] }); } });
+  } finally { process.env.EBAY_CALLS_PER_SYNC = '4'; }
+  const fresh = d.prepare('SELECT last FROM players WHERE last_synced>0 AND id NOT IN (SELECT player_id FROM cards)').all();
+  assert.equal(asked.length, 7); assert.equal(fresh.length, 3); assert.ok(fresh.every((p) => p.last >= 2026));
 });
 test('a confirmed sale shows up as the market price', async () => {
   for (let i = 0; i < 5; i++) ingest.sale({ source: 'file', externalId: 's' + i, title: '1986 Topps Jerry Rice #161 PSA 8', price: 300 + i, shipping: 5, soldAt: Date.now() - i * 864e5 });

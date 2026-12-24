@@ -1,5 +1,6 @@
-import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, importRows } from './views.js';
-import { owned, valued, readMoney, readDate, toBackup, fromBackup } from './collection.js';
+import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, saleForm, importRows, alertRows, alertForm, priceNow } from './views.js';
+import { owned, valued, sell, unsell, readMoney, readDate, dateField, toBackup, fromBackup } from './collection.js';
+import { alerts, checked, latest } from './alerts.js';
 import { flagSales } from './pricing.js';
 import { drawChart, drawValue } from './chart.js';
 import { dealPage, savedDeal, saveDeal } from './deal-page.js';
@@ -47,19 +48,62 @@ function searchBox(form) {
   form.addEventListener('submit', (e) => { close(); n++; if (!input.value.trim()) e.preventDefault(); else if (api.submit) { e.preventDefault(); api.submit(input.value.trim()); } });
 }
 
+/** Opens a form in a pop-up. finish(saved) closes it and calls done(). */
+function popup(html, done) {
+  const box = document.createElement('dialog'); box.className = 'own'; box.innerHTML = html; document.body.append(box);
+  const fail = (m, field) => { $('#ownerror', box).textContent = m; field?.focus(); }, finish = (ok) => { if (!ok) return fail('This browser blocks saving.'); box.close(); done(); };
+  $('[data-act=cancel]', box).onclick = () => box.close();
+  $('form', box).addEventListener('input', () => { $('#ownerror', box).textContent = ''; });
+  box.addEventListener('close', () => box.remove()); box.showModal();
+  return { box, form: $('form', box), fail, finish };
+}
+const dealOf = (f) => ({ via: f.via.value || null, note: f.note.value.trim() || null });
+/** Records a sale of an owned card, or changes one already recorded. row is one from valued(). */
+function editSale(row, mode, done, start) {
+  const today = dateField(Date.now()), { box, form, fail, finish } = popup(saleForm(row, mode, today, start), done);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements, price = readMoney(f.price.value), date = f.date.value;
+    if (price == null) return fail('Enter the price as a number, such as 45 or 45.50.', f.price);
+    if (!readDate(date) || date > today) return fail('Enter the day you sold it, up to today.', f.date);
+    if (row.bought != null && date < dateField(row.bought)) return fail('That is before the day you bought it.', f.date);
+    const sale = { price, date: readDate(date), ...dealOf(f) }, all = owned.get();
+    const next = row.sale ? all.map((x) => (x.id === row.id ? { ...x, sale } : x)) : sell(all, row.id, f.qty ? +f.qty.value : row.qty, sale, newId());
+    if (!next) return fail('Your collection changed in another tab. Reload the page and try again.');
+    finish(owned.set(next));
+  });
+  const undo = $('[data-act=undo]', box); if (undo) undo.onclick = () => finish(owned.set(unsell(owned.get(), row.id)));
+}
 /** Opens the add or edit form, then calls done() if anything was saved. */
 function editOwned(entry, isNew, done) {
-  const box = document.createElement('dialog'); box.className = 'own'; box.innerHTML = ownForm(entry, isNew); document.body.append(box);
-  const form = $('form', box), fail = (m) => { $('#ownerror', box).textContent = m; }, finish = (ok) => { if (!ok) return fail('This browser blocks saving.'); box.close(); done(); };
+  const { box, form, fail, finish } = popup(ownForm(entry, isNew), done);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = form.elements, paid = readMoney(f.paid.value);
-    if (paid === undefined) { fail('Enter the price as a number, such as 45 or 45.50.'); f.paid.focus(); return; }
-    finish(owned.save({ ...entry, grade: f.grade.value, qty: +f.qty.value, paid, bought: readDate(f.bought.value) }));
+    if (paid === undefined) return fail('Enter the price as a number, such as 45 or 45.50.', f.paid);
+    finish(owned.save({ ...entry, grade: f.grade.value, qty: +f.qty.value, paid, bought: readDate(f.bought.value), ...dealOf(f) }));
   });
-  $('[data-act=cancel]', box).onclick = () => box.close();
   const rm = $('[data-act=remove]', box); if (rm) rm.onclick = () => { if (rm.dataset.sure) finish(owned.remove(entry.id)); else { rm.dataset.sure = '1'; rm.textContent = 'Yes, remove it'; } };
-  box.addEventListener('close', () => box.remove()); box.showModal();
+}
+/** The same for a price alert. card needs its grades and offers, so the form can show today's prices. */
+function editAlert(entry, card, mode, done) {
+  const isNew = !alerts.get().some((a) => a.id === entry.id), { form, box, fail, finish } = popup(alertForm(entry, isNew), () => { countAlerts(); done(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements, target = readMoney(f.target.value);
+    if (!target) return fail('Enter the price as a number above zero, such as 45 or 45.50.', f.target);
+    finish(alerts.save({ ...entry, grade: f.grade.value, target }));
+  });
+  const rm = $('[data-act=remove]', box); if (rm) rm.onclick = () => { if (rm.dataset.sure) finish(alerts.remove(entry.id)); else { rm.dataset.sure = '1'; rm.textContent = 'Yes, remove it'; } };
+  const now = () => { $('#nowhint', form).textContent = priceNow(checked([{ ...entry, grade: form.elements.grade.value }], card ? [card] : [])[0], mode); };
+  form.elements.grade.onchange = now; now();
+}
+/** Puts the number of reached alerts beside Alerts in the menu, on every page. */
+async function countAlerts() {
+  const list = alerts.get(); let n = 0;
+  if (list.length) try { n = checked(list, await cardsFor(list.map((a) => a.slug))).filter((r) => r.reached).length; } catch { return; }
+  const a = $('[data-nav=alerts]'); if (!a) return;
+  $('.count', a)?.remove(); if (n) a.insertAdjacentHTML('beforeend', ` <span class="count">${n}<span class="sr"> reached your price</span></span>`);
 }
 /** Asks in small batches, because the server takes a limited number of cards at once. */
 async function cardsFor(slugs) {
@@ -113,7 +157,7 @@ function importSheet(done) {
 
 let resize;
 const pages = {
-  check: (d) => dealPage(d, { api, add: (entry, done) => editOwned({ id: newId(), ...entry }, true, done) }),
+  check: (d) => dealPage(d, { api, add: (entry, done) => editOwned({ id: newId(), ...entry }, true, done), sold: (entry, card, start, done) => editSale(valued([entry], [card])[0], d.mode, done, start) }),
   card(d) {
     let grade = mainGrade(d.grades)?.grade ?? 'Raw'; const opt = { range: 365, view: 'price' };
     const chart = () => { const b = $('#chart'); if (b) drawChart(b, d, grade, opt); };
@@ -131,8 +175,11 @@ const pages = {
     $('#dealbtn').onclick = () => { const s = savedDeal(); saveDeal({ ...s, mode: s.mode === 'trade' ? 'buy' : s.mode, card: { slug: d.card.slug, grade }, buy: '', sell: '' }); };
     const btn = $('#watchbtn'), paint = () => { const on = watch.get().includes(d.card.slug); btn.setAttribute('aria-pressed', on); btn.textContent = on ? 'Watching' : 'Watch this card'; };
     btn.onclick = () => { const w = watch.get(), on = w.includes(d.card.slug); if (!watch.set(on ? w.filter((s) => s !== d.card.slug) : [...w, d.card.slug])) btn.textContent = 'This browser blocks saving'; else paint(); }; paint();
-    const count = () => { const n = owned.get().filter((e) => e.slug === d.card.slug).reduce((a, e) => a + e.qty, 0); $('#ownnote').innerHTML = n ? `You own ${n}. <a href="${esc(api.url('collection'))}">See my collection</a>` : ''; };
-    $('#ownbtn').onclick = () => editOwned({ id: newId(), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, qty: 1, paid: null, bought: null }, true, count); count();
+    const count = () => { const n = owned.get().filter((e) => e.slug === d.card.slug && !e.sale).reduce((a, e) => a + e.qty, 0); $('#ownnote').innerHTML = n ? `You own ${n}. <a href="${esc(api.url('collection'))}">See my collection</a>` : ''; };
+    $('#ownbtn').onclick = () => editOwned({ id: newId(), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, qty: 1, paid: null, bought: null, via: null, note: null }, true, count); count();
+    const mine = () => latest(alerts.get()).filter((a) => a.slug === d.card.slug), full = { ...d.card, grades: d.grades, offers: d.offers };
+    const told = () => { const as = checked(mine(), [full]); $('#alertnote').innerHTML = as.length ? `${as.map((a) => `${esc(a.grade)} alert at ${money(a.target)}${a.reached ? ', <b>price reached</b>' : ''}.`).join(' ')} <a href="${esc(api.url('alerts'))}">See my alerts</a>` : ''; };
+    $('#alertbtn').onclick = () => editAlert(mine().find((a) => a.grade === grade) ?? { id: newId(), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, target: null, created: Date.now() }, full, d.mode, told); told();
   },
   movers(d) { const go = () => { $('#list').innerHTML = moverRows(d.rows, $('[name=period]:checked').value, $('[name=dir]:checked').value, +$('#min').value); }; $$('.bar input,.bar select').forEach((x) => { x.onchange = go; }); go(); },
   player(d) {
@@ -154,7 +201,8 @@ const pages = {
       const box = $('#owned'); if (!box) return;
       rows = valued(mine, cards); box.innerHTML = collectionRows(rows, d.mode);
       $$('[name=range]', box).forEach((r) => { r.checked = +r.value === days; r.onchange = () => { days = +r.value; chart(); }; });
-      if (mine.length) chart(); else turn++;
+      if ($('#valuechart')) chart(); else turn++;
+      $$('[data-sell],[data-sale]', box).forEach((b) => { b.onclick = () => editSale(rows.find((r) => r.id === (b.dataset.sell ?? b.dataset.sale)), d.mode, show); });
       $$('[data-edit]', box).forEach((b) => { b.onclick = () => editOwned(mine.find((e) => e.id === b.dataset.edit), false, show); });
     };
     const note = (t) => { $('#backupnote').textContent = t; }, file = $('#restorefile');
@@ -165,9 +213,19 @@ const pages = {
     let w = $('#owned').clientWidth; resize = new ResizeObserver(() => { const n = $('#owned')?.clientWidth; if (n && n !== w) { w = n; paint(); } }); resize.observe($('#owned'));
     await show();
   },
+  async alerts(d) {
+    const show = async () => {
+      const mine = alerts.get(); let cards = [];
+      try { cards = await cardsFor(mine.map((a) => a.slug)); } catch { if ($('#alerts')) $('#alerts').innerHTML = '<p>Prices could not load. Your alerts are still saved. Check your connection and reload.</p>'; return; }
+      const box = $('#alerts'); if (!box) return;
+      box.innerHTML = alertRows(checked(mine, cards), d.mode);
+      $$('[data-edit]', box).forEach((b) => { b.onclick = () => { const a = mine.find((x) => x.id === b.dataset.edit); editAlert(a, cards.find((c) => c.slug === a.slug), d.mode, show); }; });
+    };
+    await show();
+  },
   async watchlist() { const s = watch.get(); if (s.length) { const c = await api.cards(s); if (c.length && $('#watch')) $('#watch').innerHTML = cardGrid(c, 'price'); } },
 };
-export function start(page, data) { resize?.disconnect(); $$('form.search').forEach(searchBox); pages[page]?.(data); }
+export function start(page, data) { resize?.disconnect(); $$('form.search').forEach(searchBox); pages[page]?.(data); countAlerts(); }
 const boot = document.getElementById('data');
 if (boot) { const { page, data } = JSON.parse(boot.textContent); start(page, data); }
 export { views };
