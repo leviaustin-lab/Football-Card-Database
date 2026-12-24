@@ -53,10 +53,10 @@ export function sparkline(v, label = 'Price trend') {
 }
 
 const search = (big, id) => `<form class="search${big ? ' wide' : ''}" action="${link('search')}" role="search"><input id="${id}" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Player, set, year or card number" aria-label="Search players and cards" role="combobox" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list"><button>Search</button><div class="drop" id="${id}-list" role="listbox" hidden></div></form>`;
-const NAV = [['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist'], ['collection', 'My collection']];
+const NAV = [['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist'], ['alerts', 'Alerts'], ['collection', 'My collection']];
 export function frame(page, main, d) {
   return `<a class="skip" href="#main">Skip to content</a>${d.mode === 'demo' ? '<p class="sample"><b>Sample data.</b> The players and cards are real. Every price, sale and listing here is made up until a live feed is connected.</p>' : ''}
-<header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''}>${n}</a>`).join('')}${d.accounts ? `<a href="${link('account')}" id="accountlink"${page === 'account' ? ' aria-current="page"' : ''}>Sign in</a>` : ''}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
+<header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''} data-nav="${k}">${n}</a>`).join('')}${d.accounts ? `<a href="${link('account')}" id="accountlink"${page === 'account' ? ' aria-current="page"' : ''}>Sign in</a>` : ''}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
 <main id="main">${main}</main>
 <footer><div class="wrap"><p><b>${SITE}</b> tracks football card prices. Card pictures are illustrations. Not affiliated with the NFL, any card maker, grader or marketplace.</p><p><a href="${link('about')}">How prices work and where they come from</a></p></div></footer>`;
 }
@@ -94,6 +94,8 @@ ${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'car
     return `<section class="wrap page"><h1>Sets</h1><p class="lede">Sets with at least one tracked card.</p>${[...by].map(([y, rs]) => `<div class="year"><h2>${y}</h2><ul>${rs.map((r) => `<li><a href="${link('set', r.slug)}">${esc(r.product)}</a> <small>${r.cards} ${r.cards === 1 ? 'card' : 'cards'}</small></li>`).join('')}</ul></div>`).join('')}</section>`; },
   set: (d) => `<section class="wrap page"><h1>${esc(`${d.set.year} ${d.set.product}`)}</h1><p class="lede">${d.cards.length} tracked ${d.cards.length === 1 ? 'card' : 'cards'} from this set.</p>${cardGrid(d.cards, 'number')}</section>`,
   watchlist: (d) => `<section class="wrap page"><h1>Watchlist</h1><p class="lede" id="saved">${savedNote(null, d.accounts)}</p><div id="watch">${empty('Nothing saved yet', 'Open a card and choose Watch this card.')}</div></section>`,
+  alerts: (d) => `<section class="wrap page"><h1>Price alerts</h1><p class="lede">Pick a card and the price you are waiting for. When it drops that low, it is marked here and the number beside Alerts goes up. They are checked each time you open the site. <span id="saved">${savedNote(null, d.accounts)}</span></p><div id="alerts">${alertRows([])}</div>
+<h2>Add an alert</h2><p>Find the card, open its page and choose Set a price alert.</p>${search(true, 'aq')}</section>`,
   collection: (d) => `<section class="wrap page"><h1>My collection</h1><p class="lede">The cards you own, what you paid, and what they sell for now. Record deals made in person too, such as at a card show. Your prices and notes never change the market prices. <span id="saved">${savedNote(null, d.accounts)}</span></p><div id="owned">${collectionRows([])}</div>
 <h2>Add a card</h2><p>Find the card, open its page and choose Add to my collection.</p>${search(true, 'cq')}
 <h2>Import from a spreadsheet</h2><p>Add many cards at once from an Excel (.xlsx) or CSV file. In Google Sheets or Numbers, download or export your sheet as one of those first. Put one card on each row, with column names in the first row, such as Card, Grade, Quantity, Price paid and Date bought. You check every match before anything is added.</p><p class="acts"><button class="btn" id="sheet">Choose a spreadsheet</button><button class="btn" id="sheetexample">Download an example</button><input type="file" id="sheetfile" accept=".xlsx,.csv,.tsv,.txt,text/csv" aria-label="Spreadsheet to import" hidden></p><p id="sheetnote" role="status"></p><div id="sheetrows"></div>
@@ -103,7 +105,7 @@ ${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'car
   card(d) {
     const c = d.card, g = [...d.grades].sort((a, b) => gradeSort(a.grade, b.grade)), main = mainGrade(d.grades)?.grade ?? 'Raw';
     return `<section class="band" style="--team:${team(c.team)[0]}"><div class="wrap"><p><a href="${link('player', c.player)}">${esc(c.name)}</a> / <a href="${link('set', c.set)}">${esc(`${c.year} ${c.product}`)}</a></p><h1>${esc(cardName(c))}</h1><p class="chips"><span>${esc(version(c))}</span>${c.rc ? '<span>Rookie card</span>' : ''}${c.run ? `<span>${c.run} made</span>` : ''}${c.verified ? '' : '<span>Added from a listing, not yet checked</span>'}</p></div></section>
-<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button><button class="btn" id="ownbtn">Add to my collection</button><p id="ownnote" role="status"></p></aside><div>
+<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button><button class="btn" id="alertbtn">Set a price alert</button><button class="btn" id="ownbtn">Add to my collection</button><p id="alertnote" role="status"></p><p id="ownnote" role="status"></p></aside><div>
 ${g.length ? `<div class="grades" role="group" aria-label="Grade">${g.map((x) => `<button data-grade="${esc(x.grade)}" aria-pressed="${x.grade === main}"><span>${esc(x.grade)}</span><b>${money(x.price)}</b></button>`).join('')}</div>` : ''}<div id="panel">${panel(d, main)}</div></div></section>
 ${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards</h2>${cardGrid(d.siblings)}</section>` : ''}`;
   },
@@ -116,7 +118,7 @@ ${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards<
 };
 /** Where a person's lists are kept. a comes from account() in sync.js, or is null when signed out. */
 export function savedNote(a, accounts, state, problem) {
-  if (!a) return accounts ? `Saved in this browser only. <a href="${link('account')}">Sign in</a> to see it on your other devices.` : 'Saved in this browser only.';
+  if (!a) return accounts ? `Saved in this browser only. <a href="${link('account')}">Sign in</a> to have it on your other devices.` : 'Saved in this browser only.';
   if (a.out) return `You were signed out, so new changes stay in this browser. <a href="${link('account')}">Sign in again</a>.`;
   if (problem) return `Saved in this browser, but not in your account. ${esc(problem)}`;
   return state === 'failed' ? 'Saved in this browser. It could not reach your account just now and will try again.' : state === 'done' ? 'Saved to your account.' : 'Saving to your account…';
@@ -129,15 +131,15 @@ const form = (act, fields, button, extra = '') => `<form class="form" data-form=
 const tab = (act, text) => `<button class="btn" type="button" data-show="${act}">${text}</button>`;
 /** The signed-out account page. which is signin, signup or recover; waiting is how many entries this browser already holds. */
 export function signForms(which, email = '', waiting = 0) {
-  const join = waiting ? `<p>The ${waiting === 1 ? 'card' : `${waiting.toLocaleString('en-US')} cards`} already saved in this browser will be added to your account.</p>` : '';
+  const join = waiting ? `<p>What is already saved in this browser will be added to your account.</p>` : '';
   return {
-    signin: `<h2>Sign in</h2>${join}${form('signin', EMAIL(email) + NOWPASS('Password'), 'Sign in', tab('recover', 'Forgot password'))}<h2>New here?</h2><p>A free account keeps your collection and watchlist the same on your computer and phone.</p>${tab('signup', 'Create an account')}`,
-    signup: `<h2>Create an account</h2><p>It is free, and keeps your collection and watchlist the same on your computer and phone.</p>${join}${form('signup', EMAIL(email) + NEWPASS('password'), 'Create account', tab('signin', 'I have an account'))}<p class="src">What you save, including what you paid and your notes, is stored on this site and shown only to you. You can delete it at any time.</p>`,
+    signin: `<h2>Sign in</h2>${join}${form('signin', EMAIL(email) + NOWPASS('Password'), 'Sign in', tab('recover', 'Forgot password'))}<h2>New here?</h2><p>A free account keeps your collection, watchlist and price alerts the same on your computer and phone.</p>${tab('signup', 'Create an account')}`,
+    signup: `<h2>Create an account</h2><p>It is free, and keeps your collection, watchlist and price alerts the same on your computer and phone.</p>${join}${form('signup', EMAIL(email) + NEWPASS('password'), 'Create account', tab('signin', 'I have an account'))}<p class="src">What you save, including what you paid and your notes, is stored on this site and shown only to you. You can delete it at any time.</p>`,
     recover: `<h2>Reset your password</h2><p>Use the recovery code you were given when you made your account. This signs out your other devices.</p>${form('recover', EMAIL(email) + field('Recovery code', 'name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"') + NEWPASS('password', 'New password'), 'Set new password', tab('signin', 'Back to sign in'))}`,
   }[which];
 }
 export const codeBox = (code) => `<div class="empty"><h2>Save your recovery code</h2><p>This is the only way back in if you forget your password. Write it down or keep it with your passwords. It will not be shown again.</p><p class="code">${esc(code)}</p><p class="acts"><button class="btn solid" id="codedone">I saved it</button><button class="btn" id="codecopy">Copy</button></p></div>`;
-export const accountHome = (a) => `<p>Signed in as <b>${esc(a.email)}</b>.</p><p id="saved" role="status">${savedNote(a, true)}</p><p class="acts"><a class="btn solid" href="${link('collection')}">My collection</a><button class="btn" id="signout">Sign out</button></p><p class="src">Signing out also takes your collection out of this browser. It stays in your account.</p><p class="down" role="alert" id="outerror"></p>
+export const accountHome = (a) => `<p>Signed in as <b>${esc(a.email)}</b>.</p><p id="saved" role="status">${savedNote(a, true)}</p><p class="acts"><a class="btn solid" href="${link('collection')}">My collection</a><button class="btn" id="signout">Sign out</button></p><p class="src">Signing out also takes your collection, watchlist and alerts out of this browser. They stay in your account.</p><p class="down" role="alert" id="outerror"></p>
 <h2>Security</h2><details><summary>Change password</summary>${form('password', NOWPASS('Password now') + NEWPASS('next', 'New password'), 'Change password')}</details>
 <details><summary>Get a new recovery code</summary><p>The old code stops working.</p>${form('recovery', NOWPASS('Password'), 'Get a new code')}</details>
 <details><summary>Delete my account</summary><p>This deletes your account and everything saved in it for good, on every device. To keep a copy, download one from My collection first.</p>${form('delete', NOWPASS('Password'), 'Delete my account')}</details><p id="accountnote" role="status"></p>`;
@@ -191,6 +193,27 @@ export function importRows(rows, unused) {
     return `<tr${can || r.options?.length ? '' : ' class="off"'}><td><label class="chk"><input type="checkbox" data-row="${i}" aria-label="Add ${esc(r.text)}"${r.pick ? ' checked' : ''}${can ? '' : ' disabled'}></label></td><td>${esc(r.text || '(empty)')}</td><td>${why && !r.problem && r.options?.length ? `<select data-choose="${i}" aria-label="Card for ${esc(r.text)}"><option value="">Choose the card, or leave out</option>${r.options.map((c) => `<option value="${esc(c.slug)}"${r.card?.slug === c.slug ? ' selected' : ''}>${esc(name(c))}</option>`).join('')}</select>` : can ? esc(name(r.card)) : 'Not added'}${[why, r.already ? 'already in your collection' : '', ...r.notes].filter(Boolean).map((n) => `<small>${esc(n[0].toUpperCase() + n.slice(1))}</small>`).join('')}</td><td>${r.problem ? '–' : esc(r.grade)}</td><td class="r">${Number.isFinite(r.qty) ? r.qty : '–'}</td><td class="r">${r.paid == null ? 'not entered' : money(r.paid)}</td><td>${r.bought == null ? 'not entered' : day(r.bought)}</td></tr>`; }).join('')}</tbody></table></div>
 <p class="acts more"><button class="btn solid" id="sheetadd"${ready ? '' : ' disabled'}>${ready ? `Add ${ready} ${ready === 1 ? 'row' : 'rows'} to my collection` : 'Nothing ticked yet'}</button><button class="btn" id="sheetcancel">Close this list</button></p>`;
 }
+/** The alerts page. rows come from checked(); reached ones are listed first. */
+export function alertRows(rows, mode) {
+  if (!rows.length) return empty('No alerts yet', 'Search for a card below to set the first one.');
+  const demo = mode === 'demo', hits = rows.filter((r) => r.reached), rest = rows.filter((r) => !r.reached);
+  const row = (r) => { const c = r.card, o = r.offer, b = (on, v) => (on ? `<b>${v}</b>` : v);
+    const why = r.reached ? `<span class="tag">Price reached</span><small>${[r.byOffer ? 'listing' : '', r.byMarket ? 'market price' : ''].filter(Boolean).join(' and ')} at or under yours</small>` : !c || (r.market == null && !o) ? 'No price yet' : `Waiting<small>${money(Math.min(r.market ?? Infinity, o?.ask ?? Infinity) - r.target)} to go</small>`;
+    return `<tr${r.reached ? ' class="best"' : ''}><th scope="row">${c ? `<a href="${link('card', c.slug)}">${art(c)}<span>${esc(cardName(c))}<small>${esc(version(c))}</small></span></a>` : `<span>${esc(r.label)}<small>Not in the card list right now</small></span>`}</th><td>${esc(r.grade)}</td><td class="r">${money(r.target)}</td><td class="r">${r.market == null ? 'no price yet' : b(r.byMarket, money(r.market))}${r.market != null && r.confidence === 'low' ? '<small>low confidence</small>' : ''}</td><td class="r">${o ? `${b(r.byOffer, money(o.ask))}<small>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(source(o.source))}</a>` : esc(source(o.source))}</small>` : 'none found'}</td><td>${why}</td><td class="r"><button class="btn" data-edit="${esc(r.id)}" aria-label="Edit alert for ${esc(r.label)}, ${esc(r.grade)}">Edit</button></td></tr>`; };
+  return `<p>${hits.length ? `<b>${hits.length} of ${rows.length}</b> ${rows.length === 1 ? 'alert has' : 'alerts have'} reached your price.` : 'Nothing has dropped to your price yet.'}${demo ? ' <span class="src">These are sample prices, made up until real prices are connected, so a reached alert is not a real deal.</span>' : ''}</p>
+<div class="scroll"><table class="stack owned"><thead><tr><th>Card</th><th>Grade</th><th class="r">Your price</th><th class="r">${demo ? 'Sample market' : 'Market price'}</th><th class="r">${demo ? 'Sample listing' : 'Cheapest listing'}</th><th>Status</th><th><span class="sr">Change</span></th></tr></thead><tbody>${[...hits, ...rest].map(row).join('')}</tbody></table></div><p class="src">Listing prices are buy-now with shipping included. Listings that don't state shipping are left out.</p>`;
+}
+/** The form for setting or changing an alert. */
+export const alertForm = (e, isNew) => `<form method="dialog"><h2>${isNew ? 'Set a price alert' : 'Edit alert'}</h2><p>${esc(e.label)}</p>
+${gradePick(e.grade)}
+<label>Tell me when it drops to, in US dollars<input name="target" inputmode="decimal" autocomplete="off" required aria-describedby="nowhint" value="${e.target == null ? '' : (e.target / 100).toFixed(2)}"><small id="nowhint"></small></label>
+<p class="down" role="alert" id="ownerror"></p><p class="acts"><button class="btn solid" value="save">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${isNew ? '' : '<button class="btn" type="button" data-act="remove">Remove alert</button>'}</p></form>`;
+/** What the chosen grade costs today, shown under the target price. */
+export const priceNow = (r, mode) => { const parts = [r.market != null ? `market price ${money(r.market)}` : '', r.offer ? `cheapest listing ${money(r.offer.ask)}` : ''].filter(Boolean); return parts.length ? `${mode === 'demo' ? 'Sample prices' : 'Right now'}: ${parts.join(', ')}.` : 'No price yet in this grade. The alert waits until there is one.'; };
+const gradePick = (grade) => {
+  const known = grade === 'Raw' || GRADES.some(([, gs]) => gs.includes(grade)), opt = (g, n = g) => `<option value="${esc(g)}"${g === grade ? ' selected' : ''}>${esc(n)}</option>`;
+  return `<label>Grade<select name="grade">${opt('Raw', 'Raw (not graded)')}${known ? '' : opt(grade)}${GRADES.map(([g, gs]) => `<optgroup label="${g}">${gs.map((x) => opt(x)).join('')}</optgroup>`).join('')}</select></label>`;
+};
 /** How and where a deal was made. The same two fields serve buying and selling. */
 const dealFields = (d, label) => `<label>${label} (optional)<select name="via"><option value="">Not entered</option>${Object.entries(WAY).map(([v, n]) => `<option value="${v}"${d.via === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
 <label>Note (optional)<input name="note" maxlength="120" autocomplete="off" placeholder="Such as the card show or shop" value="${esc(d.note)}"></label>`;
@@ -207,9 +230,8 @@ ${dealFields(s, 'How you sold it')}
 }
 /** The form for adding or changing an owned card. */
 export function ownForm(e, isNew) {
-  const known = e.grade === 'Raw' || GRADES.some(([, gs]) => gs.includes(e.grade)), opt = (g, n = g) => `<option value="${esc(g)}"${g === e.grade ? ' selected' : ''}>${esc(n)}</option>`;
   return `<form method="dialog"><h2>${isNew ? 'Add to my collection' : 'Edit card'}</h2><p>${esc(e.label)}</p>
-<label>Grade<select name="grade">${opt('Raw', 'Raw (not graded)')}${known ? '' : opt(e.grade)}${GRADES.map(([g, gs]) => `<optgroup label="${g}">${gs.map((x) => opt(x)).join('')}</optgroup>`).join('')}</select></label>
+${gradePick(e.grade)}
 <label>How many<input name="qty" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${e.qty}"></label>
 <label>Price paid for each, in US dollars<input name="paid" inputmode="decimal" autocomplete="off" aria-describedby="paidhint" value="${e.paid == null ? '' : (e.paid / 100).toFixed(2)}"><small id="paidhint">Include shipping and grading fees. Leave blank if you don't know.</small></label>
 <label>Date bought (optional)<input name="bought" type="date" value="${dateField(e.bought)}"></label>
@@ -243,6 +265,6 @@ export function salesRows(d, grade, limit) {
 }
 export const views = V;
 export function pageTitle(page, d) {
-  const t = { home: 'Football card prices', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', account: 'Your account', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
+  const t = { home: 'Football card prices', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', alerts: 'Price alerts', account: 'Your account', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
   return `${t ?? (page === 'player' ? `${d.player.name} cards` : page === 'set' ? `${d.set.year} ${d.set.product}` : `${cardName(d.card)} ${version(d.card)}`)} · ${SITE}`;
 }

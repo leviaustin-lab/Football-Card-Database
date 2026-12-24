@@ -1,5 +1,6 @@
-import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, saleForm, importRows, savedNote, signForms, accountHome, codeBox } from './views.js';
+import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, saleForm, importRows, alertRows, alertForm, priceNow, savedNote, signForms, accountHome, codeBox } from './views.js';
 import { owned, valued, sell, unsell, readMoney, readDate, dateField, toBackup, fromBackup, saved } from './collection.js';
+import { alerts, checked, latest } from './alerts.js';
 import { flagSales } from './pricing.js';
 import { drawChart, drawValue } from './chart.js';
 import { account, begin, call, sync, syncState, syncProblem, unsaved, wipe } from './sync.js';
@@ -83,6 +84,26 @@ function editOwned(entry, isNew, done) {
   });
   const rm = $('[data-act=remove]', box); if (rm) rm.onclick = () => { if (rm.dataset.sure) finish(owned.remove(entry.id)); else { rm.dataset.sure = '1'; rm.textContent = 'Yes, remove it'; } };
 }
+/** The same for a price alert. card needs its grades and offers, so the form can show today's prices. */
+function editAlert(entry, card, mode, done) {
+  const isNew = !alerts.get().some((a) => a.id === entry.id), { form, box, fail, finish } = popup(alertForm(entry, isNew), () => { countAlerts(); done(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements, target = readMoney(f.target.value);
+    if (!target) return fail('Enter the price as a number above zero, such as 45 or 45.50.', f.target);
+    finish(alerts.save({ ...entry, grade: f.grade.value, target }));
+  });
+  const rm = $('[data-act=remove]', box); if (rm) rm.onclick = () => { if (rm.dataset.sure) finish(alerts.remove(entry.id)); else { rm.dataset.sure = '1'; rm.textContent = 'Yes, remove it'; } };
+  const now = () => { $('#nowhint', form).textContent = priceNow(checked([{ ...entry, grade: form.elements.grade.value }], card ? [card] : [])[0], mode); };
+  form.elements.grade.onchange = now; now();
+}
+/** Puts the number of reached alerts beside Alerts in the menu, on every page. */
+async function countAlerts() {
+  const list = alerts.get(); let n = 0;
+  if (list.length) try { n = checked(list, await cardsFor(list.map((a) => a.slug))).filter((r) => r.reached).length; } catch { return; }
+  const a = $('[data-nav=alerts]'); if (!a) return;
+  $('.count', a)?.remove(); if (n) a.insertAdjacentHTML('beforeend', ` <span class="count">${n}<span class="sr"> reached your price</span></span>`);
+}
 /** Asks in small batches, because the server takes a limited number of cards at once. */
 async function cardsFor(slugs) {
   const all = [...new Set(slugs)], out = [];
@@ -141,10 +162,10 @@ function paintAccount() {
 }
 function watchAccount() {
   addEventListener('saved', () => { if (!account()?.out) sync(); });
-  addEventListener('synced', (e) => { paintAccount(); if (e.detail.moved) onMoved?.(); });
+  addEventListener('synced', (e) => { paintAccount(); if (e.detail.moved) { onMoved?.(); countAlerts(); } });
   // Coming back to the page or the internet picks up what changed on another device.
   addEventListener('online', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden && !account()?.out) sync(); });
-  addEventListener('storage', (e) => { if (e.key === 'account') paintAccount(); if (['collection', 'watch'].includes(e.key)) onMoved?.(); });
+  addEventListener('storage', (e) => { if (e.key === 'account') paintAccount(); if (['collection', 'watch', 'alerts'].includes(e.key)) onMoved?.(); });
   paintAccount(); if (!account()?.out) sync();
 }
 const pages = {
@@ -166,6 +187,9 @@ const pages = {
     btn.onclick = () => { const w = watch.get(), on = w.includes(d.card.slug); if (!watch.set(on ? w.filter((s) => s !== d.card.slug) : [...w, d.card.slug])) btn.textContent = 'This browser blocks saving'; else paint(); }; paint();
     const count = () => { const n = owned.get().filter((e) => e.slug === d.card.slug && !e.sale).reduce((a, e) => a + e.qty, 0); $('#ownnote').innerHTML = n ? `You own ${n}. <a href="${esc(api.url('collection'))}">See my collection</a>` : ''; };
     $('#ownbtn').onclick = () => editOwned({ id: newId(), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, qty: 1, paid: null, bought: null, via: null, note: null }, true, count); count();
+    const mine = () => latest(alerts.get()).filter((a) => a.slug === d.card.slug), full = { ...d.card, grades: d.grades, offers: d.offers };
+    const told = () => { const as = checked(mine(), [full]); $('#alertnote').innerHTML = as.length ? `${as.map((a) => `${esc(a.grade)} alert at ${money(a.target)}${a.reached ? ', <b>price reached</b>' : ''}.`).join(' ')} <a href="${esc(api.url('alerts'))}">See my alerts</a>` : ''; };
+    $('#alertbtn').onclick = () => editAlert(mine().find((a) => a.grade === grade) ?? { id: newId(), slug: d.card.slug, label: `${cardName(d.card)} ${version(d.card)}`, grade, target: null, created: Date.now() }, full, d.mode, told); told();
   },
   movers(d) { const go = () => { $('#list').innerHTML = moverRows(d.rows, $('[name=period]:checked').value, $('[name=dir]:checked').value, +$('#min').value); }; $$('.bar input,.bar select').forEach((x) => { x.onchange = go; }); go(); },
   player(d) {
@@ -213,7 +237,7 @@ const pages = {
     let dropped = '';
     const out = (which, email = '') => {
       const a = account(); head('Your account');
-      box.innerHTML = (a?.out ? `<p>You were signed out. Sign in again as ${esc(a.email)} to keep saving to your account.</p>` : '') + signForms(which, email || a?.email, a ? 0 : owned.get().length + watch.get().length);
+      box.innerHTML = (a?.out ? `<p>You were signed out. Sign in again as ${esc(a.email)} to keep saving to your account.</p>` : '') + signForms(which, email || a?.email, a ? 0 : owned.get().length + watch.get().length + alerts.get().length);
       $$('[data-show]', box).forEach((b) => { b.onclick = () => { out(b.dataset.show, $('[name=email]', box)?.value); $('input', box).focus(); }; });
       wire(async (act, v) => {
         // Somebody else's unsent changes in this browser are only dropped after a second, clear yes.
@@ -230,20 +254,30 @@ const pages = {
         const b = $('#signout'); b.disabled = true; await sync();
         if (unsaved() && !sure) { sure = true; b.disabled = false; b.textContent = 'Sign out anyway'; $('#outerror').textContent = 'Some changes have not reached your account. Signing out now would lose them.'; return; }
         try { await call('account/signout', {}); } catch (x) { b.disabled = false; $('#outerror').textContent = x.message; return; }
-        wipe(); paintAccount(); draw();
+        wipe(); paintAccount(); countAlerts(); draw();
       };
       wire(async (act, v, f) => {
         const r = await call('account/' + act, v); f.reset();
         if (act === 'recovery') return code(r.code);
-        if (act === 'delete') { wipe(); paintAccount(); out('signup'); $('#account').insertAdjacentHTML('afterbegin', '<p role="status">Your account was deleted.</p>'); return; }
+        if (act === 'delete') { wipe(); paintAccount(); countAlerts(); out('signup'); $('#account').insertAdjacentHTML('afterbegin', '<p role="status">Your account was deleted.</p>'); return; }
         f.closest('details').open = false; $('#accountnote').textContent = 'Password changed. Your other devices were signed out.';
       });
     };
     const draw = () => { const a = account(); if (a && !a.out) inside(); else out('signin'); };
     draw();
   },
+  async alerts(d) {
+    const show = async () => {
+      const mine = alerts.get(); let cards = [];
+      try { cards = await cardsFor(mine.map((a) => a.slug)); } catch { if ($('#alerts')) $('#alerts').innerHTML = '<p>Prices could not load. Your alerts are still saved. Check your connection and reload.</p>'; return; }
+      const box = $('#alerts'); if (!box) return;
+      box.innerHTML = alertRows(checked(mine, cards), d.mode);
+      $$('[data-edit]', box).forEach((b) => { b.onclick = () => { const a = mine.find((x) => x.id === b.dataset.edit); editAlert(a, cards.find((c) => c.slug === a.slug), d.mode, show); }; });
+    };
+    onMoved = show; await show();
+  },
 };
-export function start(page, data) { resize?.disconnect(); $$('form.search').forEach(searchBox); pages[page]?.(data); }
+export function start(page, data) { resize?.disconnect(); $$('form.search').forEach(searchBox); pages[page]?.(data); countAlerts(); }
 const boot = document.getElementById('data');
 if (boot) { const { page, data } = JSON.parse(boot.textContent); start(page, data); if (data.accounts) { hasAccounts = true; watchAccount(); } }
 export { views };

@@ -13,7 +13,7 @@ const PASS = 'four quiet blue foxes', card = (id, x) => ({ id, slug: 'x-1', labe
 
 /** A pretend browser: its own cookie and saved lists, talking to the real server with the real merge code. */
 function device() {
-  const d = { cookie: '', lists: { collection: [], watch: [] }, uid: '', rev: 0, seen: {} };
+  const d = { cookie: '', lists: { collection: [], watch: [], alerts: [] }, uid: '', rev: 0, seen: {} };
   d.post = async (path, body, headers = {}) => {
     const r = await fetch(base() + '/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie: d.cookie, ...headers }, body: JSON.stringify(body) });
     const c = r.headers.get('set-cookie'); if (c) d.cookie = c.split(';')[0];
@@ -46,6 +46,10 @@ test('a deal made in person reaches the second device with its note and sale', a
   const { a, b } = await pair(); a.lists.collection = [card('1', { via: 'person', note: 'Dallas show', sale: { price: 5000, date: 1.7e12, via: 'person', note: 'cash' } })];
   await a.sync(); await b.sync(); const [e] = b.lists.collection; assert.deepEqual([e.via, e.note, e.sale.price, e.sale.note], ['person', 'Dallas show', 5000, 'cash']);
   assert.equal(db.prepare('SELECT count(*) n FROM sales').get().n, 0);
+});
+test('price alerts reach the second device', async () => {
+  const { a, b } = await pair(), alert = { id: 'q', slug: 'x-1', label: 'Card', grade: 'Raw', target: 900, created: 1.7e12 }; a.lists.alerts = [alert];
+  await a.sync(); await b.sync(); assert.deepEqual(b.lists.alerts, [alert]); assert.ok(accounts.all('alerts').some((r) => r.data.id === 'q'));
 });
 test('changed on one device and removed on the other: the change is kept', async () => {
   const { a, b } = await pair(); a.lists.collection = [card('1')]; await a.sync(); await b.sync();

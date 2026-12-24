@@ -1,11 +1,13 @@
 // The lists that belong to a person. Each is saved in the browser and, when they are signed in, copied to their account.
 // To sync another list, add a line to LISTS. Runs in the browser and on the server.
 import { clean } from './collection.js';
+import { cleanAlerts } from './alerts.js';
 
 const slugs = (list) => [...new Set((Array.isArray(list) ? list : []).filter((s) => typeof s === 'string' && s.length <= 300 && /^[a-z0-9-]+$/.test(s)))];
 /** name (also the localStorage key) to {clean: keeps well-formed entries, id: what tells two entries apart}. */
 export const LISTS = {
   collection: { clean, id: (e) => e.id },
+  alerts: { clean: cleanAlerts, id: (e) => e.id },
   watch: { clean: slugs, id: (s) => s },
 };
 export const MAX_ENTRY = 4000, MAX_ENTRIES = 10000, BATCH = 200;

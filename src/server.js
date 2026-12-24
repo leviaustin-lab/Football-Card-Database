@@ -58,7 +58,7 @@ export function makeServer(db, accounts = null) {
         return send(404, 'application/json', '{"error":"not found"}');
       }
       if (kind === '') return page('home', cached('home', () => q.home()));
-      if (['movers', 'deals', 'sets', 'about', 'watchlist', 'collection'].includes(kind) && !slug) return page(kind, cached(kind, () => q[kind]()));
+      if (['movers', 'deals', 'sets', 'about', 'watchlist', 'collection', 'alerts'].includes(kind) && !slug) return page(kind, cached(kind, () => q[kind]()));
       if (kind === 'account' && !slug && accounts) return page('account', q.account());
       if (kind === 'players') return page('players', q.players(slug));
       if (['player', 'set', 'card'].includes(kind) && slug) return page(kind, q[kind](slug));
