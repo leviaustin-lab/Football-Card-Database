@@ -53,7 +53,7 @@ export function sparkline(v, label = 'Price trend') {
 }
 
 const search = (big, id) => `<form class="search${big ? ' wide' : ''}" action="${link('search')}" role="search"><input id="${id}" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Player, set, year or card number" aria-label="Search players and cards" role="combobox" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list"><button>Search</button><div class="drop" id="${id}-list" role="listbox" hidden></div></form>`;
-const NAV = [['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist'], ['alerts', 'Alerts'], ['collection', 'My collection']];
+const NAV = [['check', 'Deal checker'], ['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist'], ['alerts', 'Alerts'], ['collection', 'My collection']];
 export function frame(page, main, d) {
   return `<a class="skip" href="#main">Skip to content</a>${d.mode === 'demo' ? '<p class="sample"><b>Sample data.</b> The players and cards are real. Every price, sale and listing here is made up until a live feed is connected.</p>' : ''}
 <header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''} data-nav="${k}">${n}</a>`).join('')}${d.accounts ? `<a href="${link('account')}" id="accountlink"${page === 'account' ? ' aria-current="page"' : ''}>Sign in</a>` : ''}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
@@ -68,12 +68,18 @@ const V = {
   home(d) {
     const f = d.featured, st = d.stats;
     return `<section class="hero"><div class="wrap"><div><h1>Know what the card is worth before you buy it</h1><p>Search any football player. See what each version sells for, raw or graded, and how the price has moved.</p>${search(true, 'hq')}
+<p class="acts more"><a class="btn solid" href="${link('check')}">Buying, selling or trading? Check the deal</a></p>
 <p class="chips">${d.popular.slice(0, 6).map((p) => `<a href="${link('player', p.slug)}">${esc(p.name)}</a>`).join('')}</p></div>
 ${f ? `<a class="feature" href="${link('card', f.slug)}">${art(f, f.grade)}<span><small>${esc(cardName(f))}</small><small>${esc(version(f))} · ${esc(f.grade)}</small><strong>${money(f.price)}</strong>${sparkline(f.spark, 'Price over one year')}<small>One year · ${change(f.chg30)} in 30 days</small></span></a>` : ''}</div></section>
 <section class="strip"><div class="wrap"><p><b>${st.players.toLocaleString('en-US')}</b> players</p><p><b>${st.cards.toLocaleString('en-US')}</b> cards tracked</p><p><b>${st.sales.toLocaleString('en-US')}</b> ${d.mode === 'demo' ? 'sample ' : ''}sales</p><p><b>${st.listings.toLocaleString('en-US')}</b> ${d.mode === 'demo' ? 'sample ' : ''}listings</p></div></section>
 ${d.up.length ? `<section class="wrap two"><div><h2>Climbing this month</h2>${d.up.map((r) => mini(r, sparkline(r.spark), `<b>${money(r.price)}</b>${change(r.chg30)}`)).join('')}</div><div><h2>Falling this month</h2>${d.down.map((r) => mini(r, sparkline(r.spark), `<b>${money(r.price)}</b>${change(r.chg30)}`)).join('')}</div></section><p class="wrap more"><a class="btn" href="${link('movers')}">See all movers</a></p>` : `<div class="wrap">${empty('No prices yet', 'Connect a feed or import sales to start tracking. Player search and the live marketplace links already work.')}</div>`}
 ${d.deals.length || d.sales.length ? `<section class="wrap two"><div><h2>Listed below market</h2>${d.deals.map((r) => mini(r, `<span class="tag">${Math.round((1 - r.ask / r.price) * 100)}% under</span>`, `<b>${money(r.ask)}</b><small>market ${money(r.price)}</small>`)).join('')}</div><div><h2>Latest sales</h2>${d.sales.slice(0, 6).map((r) => mini(r, `<span class="src">${esc(source(r.source))}</span>`, `<b>${money(r.price)}</b><small>${day(r.t)}</small>`)).join('')}</div></section>` : ''}`;
   },
+  check: () => `<section class="wrap page check"><h1>Is it a good deal?</h1><div class="cols"><div><div class="modes" role="group" aria-label="What are you doing?"><button data-mode="buy" aria-pressed="true">Buy</button><button data-mode="sell" aria-pressed="false">Sell</button><button data-mode="trade" aria-pressed="false">Trade</button></div>
+<div id="one"><button id="pick"><span><b>Pick a card</b><small>Search by player, set or year</small></span><u>Search</u></button><div id="dealgrades" role="group" aria-label="Grade"></div><label id="asklabel" for="ask">What does the seller want?</label><div class="ask"><button data-step="-500" aria-label="5 dollars less">−5</button><span>$<input id="ask" inputmode="decimal" autocomplete="off" maxlength="10"></span><button data-step="500" aria-label="5 dollars more">+5</button></div></div>
+<div id="both" hidden>${[['give', 'You give'], ['get', 'You get']].map(([k, n]) => `<div class="side"><h2>${n}<span id="${k}total"></span></h2><ul id="${k}list"></ul><div class="acts"><button class="btn" data-add="${k}">Add a card</button><span class="cash">$<input id="${k}cash" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="cash" aria-label="${n} in cash, in US dollars"></span></div></div>`).join('')}</div></div>
+<div><div id="answer" aria-live="polite"><noscript><p>Turn on JavaScript to check a deal.</p></noscript></div><div id="next"></div>
+<details><summary>How the verdict works</summary><p><b>Buying.</b> Good is at least 10% under the market price. Fair runs up to 5% over it.</p><p><b>Selling.</b> Fair is 85% to 90% of the market price, and good is anything above that. We also show about what you would keep from an eBay sale, after its 13.25% card fee, a small order fee and about $5 postage.</p><p><b>Trading.</b> Both sides count at market price, plus cash. Within 5% is even.</p><p>Condition matters, so look closely at any card that is not graded. <a href="${link('about')}">How market prices work</a></p></details></div></div></section>`,
   movers: (d) => `<section class="wrap page"><h1>Movers</h1><p class="lede">Cards whose market price changed most. Only cards with at least three sales in the last 30 days count.</p>
 <div class="bar"><fieldset><legend>Period</legend>${[['chg7', '7 days'], ['chg30', '30 days'], ['chg90', '90 days']].map(([v, n]) => `<label><input type="radio" name="period" value="${v}"${v === 'chg30' ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
 <fieldset><legend>Direction</legend>${[['up', 'Up'], ['down', 'Down']].map(([v, n], i) => `<label><input type="radio" name="dir" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</fieldset>
@@ -105,7 +111,7 @@ ${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'car
   card(d) {
     const c = d.card, g = [...d.grades].sort((a, b) => gradeSort(a.grade, b.grade)), main = mainGrade(d.grades)?.grade ?? 'Raw';
     return `<section class="band" style="--team:${team(c.team)[0]}"><div class="wrap"><p><a href="${link('player', c.player)}">${esc(c.name)}</a> / <a href="${link('set', c.set)}">${esc(`${c.year} ${c.product}`)}</a></p><h1>${esc(cardName(c))}</h1><p class="chips"><span>${esc(version(c))}</span>${c.rc ? '<span>Rookie card</span>' : ''}${c.run ? `<span>${c.run} made</span>` : ''}${c.verified ? '' : '<span>Added from a listing, not yet checked</span>'}</p></div></section>
-<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button><button class="btn" id="alertbtn">Set a price alert</button><button class="btn" id="ownbtn">Add to my collection</button><p id="alertnote" role="status"></p><p id="ownnote" role="status"></p></aside><div>
+<section class="wrap cardpage"><aside><div id="art">${art(c, main)}</div><button class="btn" id="watchbtn" data-slug="${esc(c.slug)}" aria-pressed="false">Watch this card</button><a class="btn" id="dealbtn" href="${link('check')}">Check a deal</a><button class="btn" id="alertbtn">Set a price alert</button><button class="btn" id="ownbtn">Add to my collection</button><p id="alertnote" role="status"></p><p id="ownnote" role="status"></p></aside><div>
 ${g.length ? `<div class="grades" role="group" aria-label="Grade">${g.map((x) => `<button data-grade="${esc(x.grade)}" aria-pressed="${x.grade === main}"><span>${esc(x.grade)}</span><b>${money(x.price)}</b></button>`).join('')}</div>` : ''}<div id="panel">${panel(d, main)}</div></div></section>
 ${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards</h2>${cardGrid(d.siblings)}</section>` : ''}`;
   },
@@ -218,8 +224,9 @@ const gradePick = (grade) => {
 const dealFields = (d, label) => `<label>${label} (optional)<select name="via"><option value="">Not entered</option>${Object.entries(WAY).map(([v, n]) => `<option value="${v}"${d.via === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
 <label>Note (optional)<input name="note" maxlength="120" autocomplete="off" placeholder="Such as the card show or shop" value="${esc(d.note)}"></label>`;
 /** The form for recording a sale, or changing one already recorded. row is one from valued(); today is a date field value. */
-export function saleForm(r, mode, today) {
-  const s = r.sale ?? {}, one = r.value == null ? null : r.value / r.qty;
+/** start fills in a new sale, such as the price from the deal checker. */
+export function saleForm(r, mode, today, start = {}) {
+  const s = r.sale ?? start, one = r.value == null ? null : r.value / r.qty;
   return `<form method="dialog"><h2>${r.sale ? 'Edit sale' : 'Record a sale'}</h2><p>${esc(r.label)}, ${esc(r.grade)}${r.sale && r.qty > 1 ? `, ${r.qty} cards` : ''}</p>
 ${r.sale || one == null ? '' : `<p class="src">${mode === 'demo' ? 'Sample market price, not a real one' : 'Market price now'}: ${money(one)}</p>`}
 ${r.sale || r.qty === 1 ? '' : `<label>How many did you sell?<input name="qty" type="number" inputmode="numeric" min="1" max="${r.qty}" step="1" required value="1"><small>You have ${r.qty}.</small></label>`}
@@ -265,6 +272,6 @@ export function salesRows(d, grade, limit) {
 }
 export const views = V;
 export function pageTitle(page, d) {
-  const t = { home: 'Football card prices', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', alerts: 'Price alerts', account: 'Your account', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
+  const t = { home: 'Football card prices', check: 'Deal checker', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', alerts: 'Price alerts', account: 'Your account', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
   return `${t ?? (page === 'player' ? `${d.player.name} cards` : page === 'set' ? `${d.set.year} ${d.set.product}` : `${cardName(d.card)} ${version(d.card)}`)} · ${SITE}`;
 }

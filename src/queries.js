@@ -3,6 +3,7 @@ import { nameKey, norm } from './text.js';
 import { flagSales, priceLine, DAY } from '../public/pricing.js';
 import { coverage } from './sources/registry.js';
 import { getMeta } from './db.js';
+import { recentSales } from '../public/deal.js';
 import { priceHistory } from '../public/value.js';
 import { EARLY } from './early-players.js';
 import { findCard } from './find-card.js';
@@ -53,6 +54,12 @@ export function makeQueries(db) {
         sales: db.prepare(`SELECT ${CARD},x.grade,x.price+x.shipping price,x.sold_at t,x.source ${FROM} JOIN (SELECT * FROM sales WHERE status='confirmed' ORDER BY sold_at DESC LIMIT 8) x ON x.card_id=c.id ORDER BY x.sold_at DESC`).all().map(({ id, ...r }) => r),
         popular: db.prepare(`SELECT p.slug,p.name,p.pos,p.team,count(DISTINCT c.id) cards FROM players p JOIN cards c ON c.player_id=p.id LEFT JOIN prices x ON x.card_id=c.id GROUP BY p.id ORDER BY sum(coalesce(x.n30,0)) DESC LIMIT 12`).all(),
       };
+    },
+    check: () => base(),
+    /** {grade: latest sales}, for the deal checker. */
+    recent(slug, now = Date.now()) {
+      const id = db.prepare('SELECT id FROM cards WHERE slug=?').get(slug)?.id;
+      return id ? Object.fromEntries(gradesQ().all(id).map((g) => [g.grade, recentSales(salesQ().all(id, g.grade).map((s) => [s.t, s.price, s.ship, , , , s.status === 'likely']), now)])) : {};
     },
     movers: () => ({ ...base(), rows: rows('(x.chg7 IS NOT NULL OR x.chg30 IS NOT NULL OR x.chg90 IS NOT NULL) AND x.n30>=3', 'abs(coalesce(x.chg30,0)) DESC', 500) }),
     deals: () => ({ ...base(), rows: deals(200) }),

@@ -63,6 +63,12 @@ Open a card, choose **Set a price alert**, and enter the grade and the price you
 
 Alerts are saved in your browser, and in your account when you are signed in. They are checked when a page opens. Email or phone alerts need confirmed email addresses or an app, and a server that is always on. In the demo they run on made-up prices.
 
+## Deal checker
+
+Pick a card and grade, then enter a price. **Buy** says if it is a good deal, what to offer first and when to walk away. **Sell** compares an offer with the market price and with roughly what an eBay sale would leave after fees. **Trade** adds up both sides, with cash. When a card has too few sales the verdict turns grey and says "maybe", and with no recorded sales there is no verdict.
+
+Bought or sold it? One tap opens the My collection form with the price filled in. The price you type is not sent to the server unless you save the card and are signed in. The limits for good and fair, and eBay's fees, are at the top of `public/deal.js`; the page's own explanation is in `public/views.js`, so change both.
+
 ## Commands
 
 | Command | What it does |
@@ -105,6 +111,7 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `src/sources/` | One file per marketplace |
 | `src/catalog.js` | Sets, parallels, starter cards |
 | `public/value.js`, `public/import.js` | Collection chart numbers, and reading a person's spreadsheet |
+| `public/deal.js`, `public/deal-page.js` | Deal checker: its rules, and its page |
 | `public/collection.js` | Cards you own: saving, totals, backup |
 | `public/alerts.js` | Price alerts: saving, and checking them against prices |
 | `src/accounts.js` | Accounts, sign-in, and each person's lists |

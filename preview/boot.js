@@ -1,6 +1,7 @@
 // Runs the site without a server, from the data files beside this page.
 import { views, frame, pageTitle, setLinks } from './views.js';
 import { start, setApi } from './app.js';
+import { recentSales } from './deal.js';
 import { priceHistory } from './value.js';
 import { findCard } from './src/find-card.js';
 
@@ -25,7 +26,7 @@ async function show() {
   let page = kind, d = null;
   try {
     if (['home', 'movers', 'deals', 'sets', 'about'].includes(kind)) d = await once(kind + '.json');
-    else if (['watchlist', 'collection', 'alerts'].includes(kind)) d = {};
+    else if (['watchlist', 'collection', 'alerts', 'check'].includes(kind)) d = {};
     else if (kind === 'card' && where[slug] != null) d = (await once(`cards-${where[slug]}.json`)).find((x) => x.card.slug === slug);
     else if (kind === 'player') { const p = players.find((x) => x.slug === slug); if (p) d = { player: p, cards: cards.filter((c) => c.player === slug) }; }
     else if (kind === 'set') { const cs = cards.filter((c) => c.set === slug); if (cs.length) d = { set: cs[0], cards: cs }; }
@@ -46,12 +47,16 @@ async function history(slugs, days) {
   }));
   return out;
 }
+async function recent(slug) {
+  const d = where[slug] == null ? null : (await once(`cards-${where[slug]}.json`)).find((x) => x.card.slug === slug);
+  return d ? Object.fromEntries(Object.entries(d.sales).map(([g, rows]) => [g, recentSales(rows, Date.now())])) : {};
+}
 let names;
 function match(texts) {
   if (!names) { names = new Map(); for (const p of players) if (p.last > 1973 || p.cards) names.set(p.key, (names.get(p.key) || 0) + 1); }
   return texts.map((t) => findCard(t, names, () => cards));
 }
-setApi({ history, match: async (texts) => match(texts), search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => (s ? `#${k}-${s}` : `#${k}`), submit: (q) => draw('search', { q, ...search(q, 40) }) });
+setApi({ recent, history, match: async (texts) => match(texts), search: async (q) => search(q), cards: async (slugs) => cards.filter((c) => slugs.includes(c.slug)), url: (k, s) => (s ? `#${k}-${s}` : `#${k}`), submit: (q) => draw('search', { q, ...search(q, 40) }) });
 
 const base = await load('index.json');
 ({ cards, where, mode } = base);

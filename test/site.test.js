@@ -15,8 +15,8 @@ const server = makeServer(db).listen(0); after(() => server.close());
 const get = async (p) => { const r = await fetch(`http://localhost:${server.address().port}${p}`); return [r.status, await r.text()]; };
 
 test('empty live site works on every page and shows no invented prices', async () => {
-  for (const p of ['/', '/movers', '/deals', '/sets', '/players/m', '/watchlist', '/collection', '/alerts', '/about', '/player/tom-brady', '/card/2017-panini-prizm-patrick-mahomes-269', '/search?q=mahomes']) {
-    const [code, body] = await get(p); assert.equal(code, 200, p); assert.ok(!body.includes('Sample data'), p); assert.ok(!/\$\d/.test(body.split('<main')[1].split('</main>')[0].replace('a $20 card with $5 shipping cost the buyer $25', '').replace(/<select id="min">.*?<\/select>/, '')), p);
+  for (const p of ['/', '/movers', '/deals', '/sets', '/players/m', '/watchlist', '/collection', '/alerts', '/check', '/about', '/player/tom-brady', '/card/2017-panini-prizm-patrick-mahomes-269', '/search?q=mahomes']) {
+    const [code, body] = await get(p); assert.equal(code, 200, p); assert.ok(!body.includes('Sample data'), p); assert.ok(!/\$\d/.test(body.split('<main')[1].split('</main>')[0].replace('about $5 postage', '').replace('a $20 card with $5 shipping cost the buyer $25', '').replace(/<select id="min">.*?<\/select>/, '')), p);
   }
 });
 test('hostile text is shown as text', async () => {

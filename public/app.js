@@ -3,6 +3,7 @@ import { owned, valued, sell, unsell, readMoney, readDate, dateField, toBackup, 
 import { alerts, checked, latest } from './alerts.js';
 import { flagSales } from './pricing.js';
 import { drawChart, drawValue } from './chart.js';
+import { dealPage, savedDeal, saveDeal } from './deal-page.js';
 import { account, begin, call, sync, syncState, syncProblem, unsaved, wipe } from './sync.js';
 import { openSheet, readSheet, markOwned, EXAMPLE, MAX_ROWS } from './import.js';
 
@@ -12,6 +13,7 @@ let api = {
   cards: (slugs) => fetch('/api/cards?slugs=' + slugs.join(',')).then((r) => r.json()),
   history: (slugs, days) => fetch(`/api/history?days=${days}&slugs=${slugs.join(',')}`).then((r) => r.json()),
   match: (texts) => fetch('/api/match?' + texts.map((t) => 't=' + encodeURIComponent(t)).join('&')).then((r) => r.json()),
+  recent: (slug) => fetch('/api/recent?slug=' + encodeURIComponent(slug)).then((r) => r.json()),
   url: (kind, slug) => (slug ? `/${kind}/${slug}` : `/${kind}`),
 };
 export const setApi = (a) => { api = a; };
@@ -58,8 +60,8 @@ function popup(html, done) {
 }
 const dealOf = (f) => ({ via: f.via.value || null, note: f.note.value.trim() || null });
 /** Records a sale of an owned card, or changes one already recorded. row is one from valued(). */
-function editSale(row, mode, done) {
-  const today = dateField(Date.now()), { box, form, fail, finish } = popup(saleForm(row, mode, today), done);
+function editSale(row, mode, done, start) {
+  const today = dateField(Date.now()), { box, form, fail, finish } = popup(saleForm(row, mode, today, start), done);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = form.elements, price = readMoney(f.price.value), date = f.date.value;
@@ -169,6 +171,9 @@ function watchAccount() {
   paintAccount(); if (!account()?.out) sync();
 }
 const pages = {
+  async check(d) {
+    onMoved = await dealPage(d, { api, add: (entry, done) => editOwned({ id: newId(), ...entry }, true, done), sold: (entry, card, start, done) => editSale(valued([entry], [card])[0], d.mode, done, start) });
+  },
   card(d) {
     let grade = mainGrade(d.grades)?.grade ?? 'Raw'; const opt = { range: 365, view: 'price' };
     const chart = () => { const b = $('#chart'); if (b) drawChart(b, d, grade, opt); };
@@ -183,6 +188,7 @@ const pages = {
     $$('.grades button').forEach((b) => { b.onclick = () => { grade = b.dataset.grade; draw(); }; });
     draw(); let w = $('#panel').clientWidth;
     resize = new ResizeObserver(() => { const n = $('#panel')?.clientWidth; if (n && n !== w) { w = n; chart(); } }); resize.observe($('#panel'));
+    $('#dealbtn').onclick = () => { const s = savedDeal(); saveDeal({ ...s, mode: s.mode === 'trade' ? 'buy' : s.mode, card: { slug: d.card.slug, grade }, buy: '', sell: '' }); };
     const btn = $('#watchbtn'), paint = () => { const on = watch.get().includes(d.card.slug); btn.setAttribute('aria-pressed', on); btn.textContent = on ? 'Watching' : 'Watch this card'; };
     btn.onclick = () => { const w = watch.get(), on = w.includes(d.card.slug); if (!watch.set(on ? w.filter((s) => s !== d.card.slug) : [...w, d.card.slug])) btn.textContent = 'This browser blocks saving'; else paint(); }; paint();
     const count = () => { const n = owned.get().filter((e) => e.slug === d.card.slug && !e.sale).reduce((a, e) => a + e.qty, 0); $('#ownnote').innerHTML = n ? `You own ${n}. <a href="${esc(api.url('collection'))}">See my collection</a>` : ''; };
