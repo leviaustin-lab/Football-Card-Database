@@ -16,6 +16,10 @@ export function makeQueries(db) {
   const prep = (sql) => { let s; return () => (s ??= db.prepare(sql)); };
   const gradesQ = prep('SELECT grade,price,low,high,confidence,n30,n,last_price last,last_at lastAt,chg7,chg30,chg90 FROM prices WHERE card_id=?');
   const salesQ = prep("SELECT sold_at t,price,shipping ship,source,kind,url,status FROM sales WHERE card_id=? AND grade=? AND status<>'excluded' ORDER BY sold_at");
+  // Cheapest buy-now listing in each grade, shipping included. Left out: unknown shipping, and prices so far under market that the match is doubtful.
+  const offersQ = prep(`SELECT l.grade,l.price+l.shipping ask,l.source,l.url FROM listings l LEFT JOIN prices x ON x.card_id=l.card_id AND x.grade=l.grade
+    WHERE l.card_id=? AND l.status='active' AND l.kind<>'auction' AND l.shipping IS NOT NULL AND (l.ends_at IS NULL OR l.ends_at>?) AND (x.price IS NULL OR ask>x.price*0.4) ORDER BY ask DESC`);
+  const offers = (id) => Object.fromEntries(offersQ().all(id, Date.now()).map(({ grade, ...o }) => [grade, o]));
   const withGrades = (cards) => cards.map(({ id, ...c }) => ({ ...c, grades: gradesQ().all(id) }));
   const spark = (slug, grade, days = 90) => {
     const id = db.prepare('SELECT id FROM cards WHERE slug=?').get(slug).id, now = Date.now();
@@ -55,6 +59,7 @@ export function makeQueries(db) {
     about: () => ({ ...base(), coverage: coverage() }),
     watchlist: () => base(),
     collection: () => base(),
+    alerts: () => base(),
     players(letter = 'a') {
       letter = /^[a-z]$/.test(letter) ? letter : 'a';
       // Listed by last name; Jr, III and so on are already gone from the key.
@@ -79,7 +84,7 @@ export function makeQueries(db) {
       const { id, ...card } = c, grades = gradesQ().all(id), sales = {};
       for (const g of grades) sales[g.grade] = salesQ().all(id, g.grade).map((s) => [s.t, s.price, s.ship, s.source, s.kind, s.url, s.status === 'likely' ? 1 : 0]);
       return {
-        ...base(), card, grades, sales,
+        ...base(), card, grades, sales, offers: offers(id),
         listings: db.prepare("SELECT grade,price,shipping ship,source,kind,url,seller,ends_at ends,last_seen seen FROM listings WHERE card_id=? AND status='active' AND (ends_at IS NULL OR ends_at>?)").all(id, Date.now()),
         siblings: withGrades(db.prepare(`SELECT ${CARD} ${FROM} WHERE c.player_id=(SELECT player_id FROM cards WHERE id=?) AND c.id<>? ORDER BY (c.set_id=(SELECT set_id FROM cards WHERE id=?)) DESC,s.year LIMIT 12`).all(id, id, id)),
       };
@@ -95,7 +100,7 @@ export function makeQueries(db) {
     },
     /** Which known card each line of text means. Read only: a person's own spreadsheet never adds cards to the site. */
     match: (texts) => texts.slice(0, 20).map((t) => findCard(t.slice(0, 200), names(), (key) => db.prepare(`SELECT ${CARD} ${FROM} WHERE p.key=? AND p.sport='football' ORDER BY s.year,s.product,c.id`).all(key).map(({ id, ...c }) => c))),
-    cards: (slugs) => withGrades(slugs.slice(0, 200).map((s) => db.prepare(`SELECT ${CARD} ${FROM} WHERE c.slug=?`).get(s)).filter(Boolean)),
+    cards: (slugs) => slugs.slice(0, 200).map((s) => db.prepare(`SELECT ${CARD} ${FROM} WHERE c.slug=?`).get(s)).filter(Boolean).map((c) => ({ ...withGrades([c])[0], offers: offers(c.id) })),
     /** Understands "mahomes", "2017 prizm mahomes silver", "josh allen 205". */
     search(text, limit = 8) {
       const words = norm(text).split(' ').filter(Boolean).slice(0, 8);

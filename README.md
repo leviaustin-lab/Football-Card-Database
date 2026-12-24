@@ -47,6 +47,12 @@ Choose **Record sale** when you sell a card, including deals made in person. It 
 
 It is saved in your browser only, so it does not follow you to another device. The server is asked for the prices of those cards, and is sent the card names from an import to look them up, but never told what you paid. Use **Download a copy** and **Load a copy** on that page to back it up or move it. In the demo the values are made up, like every other demo price.
 
+## Price alerts
+
+Open a card, choose **Set a price alert**, and enter the grade and the price you are waiting for. An alert is reached when the market price, or the cheapest buy-now listing with shipping, is at or under that price. Reached alerts are counted beside **Alerts** in the menu and listed first on that page.
+
+Alerts are saved in your browser only and are checked when a page opens. Email or phone alerts need accounts and a server that is always on. In the demo they run on made-up prices.
+
 ## Commands
 
 | Command | What it does |
@@ -90,6 +96,7 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `src/catalog.js` | Sets, parallels, starter cards |
 | `public/value.js`, `public/import.js` | Collection chart numbers, and reading a person's spreadsheet |
 | `public/collection.js` | Cards you own: saving, totals, backup |
+| `public/alerts.js` | Price alerts: saving, and checking them against prices |
 | `public/views.js`, `style.css`, `chart.js` | How it looks |
 | `src/server.js`, `src/queries.js` | Pages and their data |
 
