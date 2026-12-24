@@ -27,3 +27,9 @@ test('a card with no price yet adds nothing to either line', () => {
 });
 test('an unknown price paid gives no cost, not a low one', () => { assert.equal(valueSeries(rows([{ slug: 'a', paid: 700 }, { slug: 'b' }]), history, 365, now).at(-1).cost, null); });
 test('nothing priced gives no points', () => assert.deepEqual(valueSeries(rows([{ slug: 'none' }]), {}, 365, now), []));
+test('a sold card counts until the day it was sold, and nothing left is zero', () => {
+  const sold = { slug: 'a', paid: 700, sale: { price: 900, date: now - 100 * DAY } }, one = valueSeries(rows([sold]), history, 365, now);
+  assert.deepEqual([one[0].value, one[0].cost], [1000, 700]); assert.deepEqual([one.at(-1).value, one.at(-1).cost, one.at(-1).qty], [0, 0, 0]);
+  const two = valueSeries(rows([sold, { slug: 'a', paid: 700, sale: { price: 1, date: now + DAY / 4 } }, { slug: 'b', paid: 5 }]), history, 365, now);
+  assert.deepEqual([two.at(-1).value, two.at(-1).cost], [5000, 5]);
+});

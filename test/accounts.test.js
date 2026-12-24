@@ -42,6 +42,11 @@ test('a collection follows its owner to a second device, and edits and removals 
   assert.deepEqual(a.lists.collection.map((e) => [e.id, e.qty]).sort(), [['2', 5], ['3', 1]]); assert.deepEqual(a.lists.watch, []);
   const rev = a.rev; await a.sync(); assert.equal(a.rev, rev); // nothing changed, nothing written
 });
+test('a deal made in person reaches the second device with its note and sale', async () => {
+  const { a, b } = await pair(); a.lists.collection = [card('1', { via: 'person', note: 'Dallas show', sale: { price: 5000, date: 1.7e12, via: 'person', note: 'cash' } })];
+  await a.sync(); await b.sync(); const [e] = b.lists.collection; assert.deepEqual([e.via, e.note, e.sale.price, e.sale.note], ['person', 'Dallas show', 5000, 'cash']);
+  assert.equal(db.prepare('SELECT count(*) n FROM sales').get().n, 0);
+});
 test('changed on one device and removed on the other: the change is kept', async () => {
   const { a, b } = await pair(); a.lists.collection = [card('1')]; await a.sync(); await b.sync();
   a.lists.collection = [card('1', { qty: 7 })]; b.lists.collection = []; await a.sync(); await b.sync();
