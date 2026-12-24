@@ -82,7 +82,7 @@ export function tradeAnswer(give, get) {
     + `<div class="bars">${bar('You give', give.total)}${bar('You get', get.total)}</div>` + facts([['For each $1 you give, you get', money((get.total / give.total) * 100)]]);
 }
 
-/** Runs the page. tools from app.js: api, add(entry, done) and sold(entry, card, start, done). */
+/** Runs the page, and returns a function that redraws the answer after the collection changes. tools from app.js: api, add(entry, done) and sold(entry, card, start, done). */
 export async function dealPage(d, { api, add, sold }) {
   const root = document.querySelector('.check'), $ = (s) => root.querySelector(s), S = savedDeal(), demo = d.mode === 'demo';
   const cards = new Map(), recent = new Map(); let added = '';
@@ -166,4 +166,5 @@ export async function dealPage(d, { api, add, sold }) {
   try { if (want.length) keep(await api.cards(want)); } catch { if (root.isConnected) $('#answer').innerHTML = verdict('none', 'Prices could not load', 'Check your connection and reload.'); return; }
   if (S.card && !S.card.grade) S.card.grade = mainGrade(cards.get(S.card.slug)?.grades ?? [])?.grade ?? 'Raw';
   if (root.isConnected) draw();
+  return answer;
 }

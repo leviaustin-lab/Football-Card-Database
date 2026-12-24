@@ -66,6 +66,7 @@ export function makeQueries(db) {
     about: () => ({ ...base(), coverage: coverage() }),
     watchlist: () => base(),
     collection: () => base(),
+    account: () => base(),
     alerts: () => base(),
     players(letter = 'a') {
       letter = /^[a-z]$/.test(letter) ? letter : 'a';

@@ -56,7 +56,7 @@ const search = (big, id) => `<form class="search${big ? ' wide' : ''}" action="$
 const NAV = [['check', 'Deal checker'], ['movers', 'Movers'], ['deals', 'Below market'], ['players', 'Players'], ['sets', 'Sets'], ['watchlist', 'Watchlist'], ['alerts', 'Alerts'], ['collection', 'My collection']];
 export function frame(page, main, d) {
   return `<a class="skip" href="#main">Skip to content</a>${d.mode === 'demo' ? '<p class="sample"><b>Sample data.</b> The players and cards are real. Every price, sale and listing here is made up until a live feed is connected.</p>' : ''}
-<header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''} data-nav="${k}">${n}</a>`).join('')}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
+<header class="top"><div class="wrap"><a class="logo" href="${link('home')}">${SITE}</a><nav aria-label="Main">${NAV.map(([k, n]) => `<a href="${link(k)}"${k === page ? ' aria-current="page"' : ''} data-nav="${k}">${n}</a>`).join('')}${d.accounts ? `<a href="${link('account')}" id="accountlink"${page === 'account' ? ' aria-current="page"' : ''}>Sign in</a>` : ''}</nav>${page === 'home' ? '' : search(false, 'q')}</div></header>
 <main id="main">${main}</main>
 <footer><div class="wrap"><p><b>${SITE}</b> tracks football card prices. Card pictures are illustrations. Not affiliated with the NFL, any card maker, grader or marketplace.</p><p><a href="${link('about')}">How prices work and where they come from</a></p></div></footer>`;
 }
@@ -99,13 +99,14 @@ ${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'car
   sets: (d) => { const by = Map.groupBy ? Map.groupBy(d.rows, (r) => r.year) : d.rows.reduce((m, r) => m.set(r.year, [...(m.get(r.year) || []), r]), new Map());
     return `<section class="wrap page"><h1>Sets</h1><p class="lede">Sets with at least one tracked card.</p>${[...by].map(([y, rs]) => `<div class="year"><h2>${y}</h2><ul>${rs.map((r) => `<li><a href="${link('set', r.slug)}">${esc(r.product)}</a> <small>${r.cards} ${r.cards === 1 ? 'card' : 'cards'}</small></li>`).join('')}</ul></div>`).join('')}</section>`; },
   set: (d) => `<section class="wrap page"><h1>${esc(`${d.set.year} ${d.set.product}`)}</h1><p class="lede">${d.cards.length} tracked ${d.cards.length === 1 ? 'card' : 'cards'} from this set.</p>${cardGrid(d.cards, 'number')}</section>`,
-  watchlist: () => `<section class="wrap page"><h1>Watchlist</h1><p class="lede">Saved in this browser only.</p><div id="watch">${empty('Nothing saved yet', 'Open a card and choose Watch this card.')}</div></section>`,
-  alerts: () => `<section class="wrap page"><h1>Price alerts</h1><p class="lede">Pick a card and the price you are waiting for. When it drops that low, it is marked here and the number beside Alerts goes up. Alerts are saved in this browser only, and are checked each time you open the site.</p><div id="alerts">${alertRows([])}</div>
+  watchlist: (d) => `<section class="wrap page"><h1>Watchlist</h1><p class="lede" id="saved">${savedNote(null, d.accounts)}</p><div id="watch">${empty('Nothing saved yet', 'Open a card and choose Watch this card.')}</div></section>`,
+  alerts: (d) => `<section class="wrap page"><h1>Price alerts</h1><p class="lede">Pick a card and the price you are waiting for. When it drops that low, it is marked here and the number beside Alerts goes up. They are checked each time you open the site. <span id="saved">${savedNote(null, d.accounts)}</span></p><div id="alerts">${alertRows([])}</div>
 <h2>Add an alert</h2><p>Find the card, open its page and choose Set a price alert.</p>${search(true, 'aq')}</section>`,
-  collection: () => `<section class="wrap page"><h1>My collection</h1><p class="lede">The cards you own, what you paid, and what they sell for now. Record deals made in person too, such as at a card show. Your list, prices and notes are saved in this browser only and never change the market prices.</p><div id="owned">${collectionRows([])}</div>
+  collection: (d) => `<section class="wrap page"><h1>My collection</h1><p class="lede">The cards you own, what you paid, and what they sell for now. Record deals made in person too, such as at a card show. Your prices and notes never change the market prices. <span id="saved">${savedNote(null, d.accounts)}</span></p><div id="owned">${collectionRows([])}</div>
 <h2>Add a card</h2><p>Find the card, open its page and choose Add to my collection.</p>${search(true, 'cq')}
 <h2>Import from a spreadsheet</h2><p>Add many cards at once from an Excel (.xlsx) or CSV file. In Google Sheets or Numbers, download or export your sheet as one of those first. Put one card on each row, with column names in the first row, such as Card, Grade, Quantity, Price paid and Date bought. You check every match before anything is added.</p><p class="acts"><button class="btn" id="sheet">Choose a spreadsheet</button><button class="btn" id="sheetexample">Download an example</button><input type="file" id="sheetfile" accept=".xlsx,.csv,.tsv,.txt,text/csv" aria-label="Spreadsheet to import" hidden></p><p id="sheetnote" role="status"></p><div id="sheetrows"></div>
-<h2>Backup</h2><p>Clearing your browser's data also clears your collection. Download a copy to keep it safe or move it to another device.</p><p class="acts"><button class="btn" id="backup">Download a copy</button><button class="btn" id="restore">Load a copy</button><input type="file" id="restorefile" accept=".json,application/json" aria-label="Collection copy to load" hidden></p><p id="backupnote" role="status"></p></section>`,
+<h2>Backup</h2><p>Download a copy to keep it safe or move it to another device. Without an account, clearing your browser's data also clears your collection.</p><p class="acts"><button class="btn" id="backup">Download a copy</button><button class="btn" id="restore">Load a copy</button><input type="file" id="restorefile" accept=".json,application/json" aria-label="Collection copy to load" hidden></p><p id="backupnote" role="status"></p></section>`,
+  account: () => `<section class="wrap page"><h1 id="accounthead">Your account</h1><div id="account"><noscript><p>Turn on JavaScript to sign in.</p></noscript></div></section>`,
   search: (d) => `<section class="wrap page"><h1>Results for “${esc(d.q)}”</h1>${d.players.length ? `<h2>Players</h2><ul class="names">${d.players.map((p) => `<li><a href="${link('player', p.slug)}">${esc(p.name)}</a> <small>${esc([p.pos, years(p), p.cards ? `${p.cards} cards` : ''].filter(Boolean).join(', '))}</small></li>`).join('')}</ul>` : ''}${d.cards.length ? `<h2>Cards</h2>${cardGrid(d.cards)}` : ''}${d.players.length || d.cards.length ? '' : empty('No match', 'Check the spelling, or try just the last name.')}${d.q ? `<h2>Search live marketplaces</h2>${live(d.q)}` : ''}</section>`,
   card(d) {
     const c = d.card, g = [...d.grades].sort((a, b) => gradeSort(a.grade, b.grade)), main = mainGrade(d.grades)?.grade ?? 'Raw';
@@ -121,6 +122,33 @@ ${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards<
 <h2>What is not covered</h2><p>Private sales, cash deals at shows, and marketplaces that don't share data. You can record your own deals in My collection, but they are only for you and never count towards a market price. When a shop's card goes out of stock we show it as a likely sale and keep it out of the price.</p><p>Player list: every NFL player since 1920 in the free <a href="https://github.com/nflverse/nflverse-data">nflverse</a> data (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted, with a few corrections of our own.</p></section>`,
   missing: () => `<section class="wrap page">${empty('Page not found', `Try a search, or go back to the <a href="${link('home')}">home page</a>.`)}</section>`,
 };
+/** Where a person's lists are kept. a comes from account() in sync.js, or is null when signed out. */
+export function savedNote(a, accounts, state, problem) {
+  if (!a) return accounts ? `Saved in this browser only. <a href="${link('account')}">Sign in</a> to have it on your other devices.` : 'Saved in this browser only.';
+  if (a.out) return `You were signed out, so new changes stay in this browser. <a href="${link('account')}">Sign in again</a>.`;
+  if (problem) return `Saved in this browser, but not in your account. ${esc(problem)}`;
+  return state === 'failed' ? 'Saved in this browser. It could not reach your account just now and will try again.' : state === 'done' ? 'Saved to your account.' : 'Saving to your account…';
+}
+const field = (label, attrs, hint) => `<label>${label}<input ${attrs} required>${hint ? `<small>${hint}</small>` : ''}</label>`;
+const EMAIL = (v) => field('Email', `name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(v)}"`);
+const NEWPASS = (name, label = 'Password') => field(label, `name="${name}" type="password" autocomplete="new-password" minlength="10" maxlength="200"`, 'At least 10 characters. A few words together works well.');
+const NOWPASS = (label) => field(label, 'name="password" type="password" autocomplete="current-password" maxlength="200"');
+const form = (act, fields, button, extra = '') => `<form class="form" data-form="${act}">${fields}<p class="down" role="alert"></p><p class="acts"><button class="btn solid">${button}</button>${extra}</p></form>`;
+const tab = (act, text) => `<button class="btn" type="button" data-show="${act}">${text}</button>`;
+/** The signed-out account page. which is signin, signup or recover; waiting is how many entries this browser already holds. */
+export function signForms(which, email = '', waiting = 0) {
+  const join = waiting ? `<p>What is already saved in this browser will be added to your account.</p>` : '';
+  return {
+    signin: `<h2>Sign in</h2>${join}${form('signin', EMAIL(email) + NOWPASS('Password'), 'Sign in', tab('recover', 'Forgot password'))}<h2>New here?</h2><p>A free account keeps your collection, watchlist and price alerts the same on your computer and phone.</p>${tab('signup', 'Create an account')}`,
+    signup: `<h2>Create an account</h2><p>It is free, and keeps your collection, watchlist and price alerts the same on your computer and phone.</p>${join}${form('signup', EMAIL(email) + NEWPASS('password'), 'Create account', tab('signin', 'I have an account'))}<p class="src">What you save, including what you paid and your notes, is stored on this site and shown only to you. You can delete it at any time.</p>`,
+    recover: `<h2>Reset your password</h2><p>Use the recovery code you were given when you made your account. This signs out your other devices.</p>${form('recover', EMAIL(email) + field('Recovery code', 'name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"') + NEWPASS('password', 'New password'), 'Set new password', tab('signin', 'Back to sign in'))}`,
+  }[which];
+}
+export const codeBox = (code) => `<div class="empty"><h2>Save your recovery code</h2><p>This is the only way back in if you forget your password. Write it down or keep it with your passwords. It will not be shown again.</p><p class="code">${esc(code)}</p><p class="acts"><button class="btn solid" id="codedone">I saved it</button><button class="btn" id="codecopy">Copy</button></p></div>`;
+export const accountHome = (a) => `<p>Signed in as <b>${esc(a.email)}</b>.</p><p id="saved" role="status">${savedNote(a, true)}</p><p class="acts"><a class="btn solid" href="${link('collection')}">My collection</a><button class="btn" id="signout">Sign out</button></p><p class="src">Signing out also takes your collection, watchlist and alerts out of this browser. They stay in your account.</p><p class="down" role="alert" id="outerror"></p>
+<h2>Security</h2><details><summary>Change password</summary>${form('password', NOWPASS('Password now') + NEWPASS('next', 'New password'), 'Change password')}</details>
+<details><summary>Get a new recovery code</summary><p>The old code stops working.</p>${form('recovery', NOWPASS('Password'), 'Get a new code')}</details>
+<details><summary>Delete my account</summary><p>This deletes your account and everything saved in it for good, on every device. To keep a copy, download one from My collection first.</p>${form('delete', NOWPASS('Password'), 'Delete my account')}</details><p id="accountnote" role="status"></p>`;
 const years = (p) => (p.first ? (p.first === p.last ? `${p.first}` : `${p.first}–${p.last ?? ''}`) : '');
 const pick = (id, label, vals) => `<label class="sel">${label}<select id="${id}"><option value="">All</option>${vals.map((v) => `<option>${esc(v)}</option>`).join('')}</select></label>`;
 const live = (q) => `<ul class="live">${liveLinks(q).map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul>`;
@@ -244,6 +272,6 @@ export function salesRows(d, grade, limit) {
 }
 export const views = V;
 export function pageTitle(page, d) {
-  const t = { home: 'Football card prices', check: 'Deal checker', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', alerts: 'Price alerts', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
+  const t = { home: 'Football card prices', check: 'Deal checker', movers: 'Movers', deals: 'Listed below market', players: 'Players', sets: 'Sets', watchlist: 'Watchlist', collection: 'My collection', alerts: 'Price alerts', account: 'Your account', about: 'How prices work', search: 'Search', missing: 'Not found' }[page];
   return `${t ?? (page === 'player' ? `${d.player.name} cards` : page === 'set' ? `${d.set.year} ${d.set.product}` : `${cardName(d.card)} ${version(d.card)}`)} · ${SITE}`;
 }
