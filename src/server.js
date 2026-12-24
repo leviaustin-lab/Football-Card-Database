@@ -14,6 +14,7 @@ export const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"
 const ICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231b43d8'/><path d='M6 22l7-8 5 4 8-11' fill='none' stroke='%23ffd429' stroke-width='4'/></svg>";
 
 const ABOUT = {
+  check: 'Enter a price or a trade and see if it is a good deal for a football card, with the sales behind it.',
   home: 'Search any football player and see what each version of a card sells for, raw or graded.',
   card: (d) => `Market price, sales history and current listings for the ${d.card.year} ${d.card.product} ${d.card.name} ${d.card.number ? '#' + d.card.number : ''}.`,
   player: (d) => `Every tracked ${d.player.name} football card with market prices by grade.`,
@@ -49,11 +50,13 @@ export function makeServer(db) {
         if (slug === 'search') return send(200, 'application/json', JSON.stringify(q.search(text)));
         if (slug === 'cards') return send(200, 'application/json', JSON.stringify(q.cards((url.searchParams.get('slugs') || '').split(','))));
         if (slug === 'history') { const days = +url.searchParams.get('days'); return send(200, 'application/json', JSON.stringify(q.history((url.searchParams.get('slugs') || '').split(','), RANGES.includes(days) ? days : 365))); }
+        if (slug === 'recent') return send(200, 'application/json', JSON.stringify(q.recent(url.searchParams.get('slug') || '')));
         if (slug === 'match') return send(200, 'application/json', JSON.stringify(q.match(url.searchParams.getAll('t'))));
         return send(404, 'application/json', '{"error":"not found"}');
       }
       if (kind === '') return page('home', cached('home', () => q.home()));
       if (['movers', 'deals', 'sets', 'about', 'watchlist', 'collection'].includes(kind) && !slug) return page(kind, cached(kind, () => q[kind]()));
+      if (kind === 'check' && !slug) return page('check', cached('check', () => q.check()));
       if (kind === 'players') return page('players', q.players(slug));
       if (['player', 'set', 'card'].includes(kind) && slug) return page(kind, q[kind](slug));
       if (kind === 'search') return page('search', { mode: getMeta(db, 'mode'), q: text, ...q.search(text, 40) });
