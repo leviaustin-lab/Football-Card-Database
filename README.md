@@ -74,10 +74,10 @@ Never commit `.env`. It holds your keys, and this repository is public.
 
 ## What is in here and what is missing
 
-- **Players:** 26,500 from the free nflverse list (1974 to today) plus a hand-picked set of earlier legends. Most players whose careers ended before 1974 are missing.
+- **Players:** 34,700, everyone on an NFL roster from 1920 to today in the free nflverse data, including the AFL and AAFC. `data/legends.csv` holds hand-checked corrections. Players from before 1974 have no college listed, and about 2,400 of them show no team because theirs folded.
 - **Cards:** a starter catalog of 154 well-known cards. The catalog grows by itself as listings and sales come in; those cards are marked "not yet checked". A complete list of every card ever printed needs a licensed checklist.
 - **Buying and selling on the site itself** is not built.
-- **Before launch:** check the nflverse terms for commercial use, get permission for any real card photos, and move the database to a host with backups.
+- **Before launch:** get permission for any real card photos, and move the database to a host with backups.
 
 ## Map of the code
 
@@ -93,4 +93,4 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `public/views.js`, `style.css`, `chart.js` | How it looks |
 | `src/server.js`, `src/queries.js` | Pages and their data |
 
-Player data: [nflverse](https://github.com/nflverse/nflverse-data).
+Player data: adapted from [nflverse](https://github.com/nflverse/nflverse-data), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Commercial use is fine as long as this credit stays.
