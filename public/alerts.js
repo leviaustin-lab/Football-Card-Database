@@ -1,6 +1,8 @@
-// Price alerts: a card, a grade and the price a person is waiting for. Saved in their own browser, like the collection.
+// Price alerts: a card, a grade and the price a person is waiting for. Saved in their own browser and synced to their account, like the collection.
 // An entry is {id, slug, label, grade, target, created}: target is cents, created is ms. One alert is shown per card and grade.
 // Whether an alert is reached is worked out from today's prices and never saved.
+import { saved } from './collection.js';
+
 const KEY = 'alerts';
 const same = (a, b) => a.slug === b.slug && a.grade === b.grade;
 
@@ -24,7 +26,7 @@ export const withAlert = (list, e) => [...list.filter((x) => x.id !== e.id && !s
 export const alerts = {
   get() { try { return cleanAlerts(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return []; } },
   /** False when the browser refuses to save. */
-  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch { return false; } },
+  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); saved(); return true; } catch { return false; } },
   save(e) { return this.set(withAlert(this.get(), e)); },
   /** Also removes hidden duplicates, so an older one does not come back. */
   remove(id) { const all = this.get(), gone = all.find((e) => e.id === id); return this.set(gone ? all.filter((e) => !same(e, gone)) : all); },

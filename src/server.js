@@ -6,6 +6,7 @@ import { ROOT, openDb, getMeta } from './db.js';
 import { loadEnv, openLive } from './open.js';
 import { makeQueries } from './queries.js';
 import { syncAll } from './sync.js';
+import { accountRoutes, makeAccounts, openAccounts } from './accounts.js';
 import { views, frame, pageTitle, esc } from '../public/views.js';
 import { RANGES } from '../public/value.js';
 
@@ -23,8 +24,9 @@ function html(page, d) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(pageTitle(page, d))}</title><meta name="description" content="${esc(about)}">${d.mode === 'demo' ? '<meta name="robots" content="noindex">' : ''}<link rel="icon" href="${ICON}">${FONTS}<link rel="stylesheet" href="/style.css"></head><body>${frame(page, views[page](d), d)}<script type="application/json" id="data">${JSON.stringify({ page, data: d }).replace(/</g, '\\u003c')}</script><script type="module" src="/app.js"></script></body></html>`;
 }
 
-export function makeServer(db) {
-  const q = makeQueries(db), files = new Map();
+/** accounts comes from makeAccounts(). Without it the site works, but nobody can sign in. */
+export function makeServer(db, accounts = null) {
+  const q = makeQueries(db), files = new Map(), routes = accounts && accountRoutes(accounts);
   for (const f of readdirSync(ROOT + 'public')) { const body = readFileSync(ROOT + 'public/' + f); files.set('/' + f, { body, type: TYPES[f.split('.').pop()], tag: `"${createHash('sha1').update(body).digest('hex').slice(0, 16)}"` }); }
   let cache = new Map(), cacheKey = '';
   const cached = (k, f) => { const now = getMeta(db, 'refreshed') + ':' + Math.floor(Date.now() / 6e4); if (now !== cacheKey) { cache = new Map(); cacheKey = now; } if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
@@ -36,15 +38,18 @@ export function makeServer(db) {
       if (/\bgzip\b/.test(req.headers['accept-encoding'] || '') && body.length > 1000) { body = gzipSync(body); h['content-encoding'] = 'gzip'; }
       res.writeHead(code, h); res.end(req.method === 'HEAD' ? undefined : body);
     };
-    const page = (name, d, code = 200) => (d ? send(code, 'text/html', html(name, d)) : send(404, 'text/html', html('missing', { mode: getMeta(db, 'mode') })));
+    const more = accounts ? { accounts: true } : {};
+    const page = (name, d, code = 200) => (d ? send(code, 'text/html', html(name, { ...d, ...more })) : send(404, 'text/html', html('missing', { mode: getMeta(db, 'mode'), ...more })));
     try {
+      const own = routes && /^\/api\/(account(?:\/[a-z]+)?|sync)$/.exec(req.url.split('?')[0]);
+      if (own) return void routes(req, own[1], send).catch((e) => { console.error(e); if (!res.headersSent) send(500, 'application/json', '{"error":"Something went wrong. Please try again."}'); });
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Not allowed');
       const url = new URL(req.url, 'http://x');
       const file = files.get(url.pathname);
       if (file) return req.headers['if-none-match'] === file.tag ? (res.writeHead(304), res.end()) : send(200, file.type, file.body, { etag: file.tag, 'cache-control': 'no-cache' });
-      const [, kind = '', slug, more] = url.pathname.split('/').map(decodeURIComponent);
+      const [, kind = '', slug, extra] = url.pathname.split('/').map(decodeURIComponent);
       const text = (url.searchParams.get('q') || '').slice(0, 100);
-      if (more) return page('missing');
+      if (extra) return page('missing');
       if (kind === 'api') {
         if (slug === 'search') return send(200, 'application/json', JSON.stringify(q.search(text)));
         if (slug === 'cards') return send(200, 'application/json', JSON.stringify(q.cards((url.searchParams.get('slugs') || '').split(','))));
@@ -54,6 +59,7 @@ export function makeServer(db) {
       }
       if (kind === '') return page('home', cached('home', () => q.home()));
       if (['movers', 'deals', 'sets', 'about', 'watchlist', 'collection', 'alerts'].includes(kind) && !slug) return page(kind, cached(kind, () => q[kind]()));
+      if (kind === 'account' && !slug && accounts) return page('account', q.account());
       if (kind === 'players') return page('players', q.players(slug));
       if (['player', 'set', 'card'].includes(kind) && slug) return page(kind, q[kind](slug));
       if (kind === 'search') return page('search', { mode: getMeta(db, 'mode'), q: text, ...q.search(text, 40) });
@@ -74,7 +80,7 @@ if (process.argv[1]?.endsWith('server.js')) {
   else if (existsSync(ROOT + 'data/demo.db')) db = openDb(ROOT + 'data/demo.db');
   else { console.log('First run: building the sample data...'); db = (await import('../scripts/demo.js')).buildDemo(); }
   const port = Number(process.env.PORT || 3000);
-  makeServer(db).listen(port, () => console.log(`\n  ${live ? 'LIVE site' : 'Demo site (sample prices)'} is running.\n  Open http://localhost:${port} in your browser. Press Ctrl+C to stop.\n`));
+  makeServer(db, makeAccounts(openAccounts())).listen(port, () => console.log(`\n  ${live ? 'LIVE site' : 'Demo site (sample prices)'} is running.\n  Open http://localhost:${port} in your browser. Press Ctrl+C to stop.\n`));
   if (live) {
     // Never overlaps itself: the next run is only booked when this one is done.
     const loop = async () => { try { await syncAll(db); } catch (e) { console.error('Sync failed:', e.message); } setTimeout(loop, Math.max(15, Number(process.env.SYNC_MINUTES || 60)) * 6e4); };

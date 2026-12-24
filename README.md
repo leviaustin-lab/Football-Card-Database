@@ -45,13 +45,23 @@ Choose **Record sale** when you sell a card, including deals made in person. It 
 
 **Import from a spreadsheet** adds many cards at once from an Excel (.xlsx) or CSV file. Use one row per card, either with the whole card in a `Card` column or split into `Year`, `Set`, `Player`, `Card #` and `Parallel`, plus `Grade`, `Quantity`, `Price paid` (for one card) and `Date bought`. You see every match before it is added. A row that does not fit one known card for certain is held back, and only cards in the site's own list can be added.
 
-It is saved in your browser only, so it does not follow you to another device. The server is asked for the prices of those cards, and is sent the card names from an import to look them up, but never told what you paid. Use **Download a copy** and **Load a copy** on that page to back it up or move it. In the demo the values are made up, like every other demo price.
+Without an account it is saved in your browser only. The server is asked for the prices of those cards, and is sent the card names from an import to look them up, but is not told what you paid unless you sign in. Use **Download a copy** and **Load a copy** on that page to back it up or move it. In the demo the values are made up, like every other demo price.
+
+## Accounts
+
+Choose **Sign in**, then **Create an account**. Your collection, watchlist and price alerts are then the same on every device you sign in on. Cards already in that browser are added to the account. The browser keeps a full copy, so the site still works when the connection drops, and catches up later. If the same card is changed on two devices, the last change to arrive wins, and a change beats a removal.
+
+- Signing up shows a **recovery code** once. It is the only way back in after a forgotten password, because the site does not send email. Email addresses are not confirmed for the same reason, so nothing should be sent to them yet.
+- Accounts are kept in `data/accounts.db` (or `ACCOUNTS_DB`), apart from the prices. It holds people's email addresses and what they paid: back it up, and never commit or share it. Passwords, recovery codes and sign-ins are stored only as one-way fingerprints.
+- They need the server, so the GitHub Pages demo has no sign-in. Online, the site must use `https`, on a host that keeps its disk. Set `PROXIES` to the number of the host's own servers in front of it.
+- A phone app uses the same addresses: send `"app": true` to `/api/account/signin`, then `Authorization: Bearer <token>`.
+- To sync another list, add a line to `LISTS` in `public/lists.js`.
 
 ## Price alerts
 
 Open a card, choose **Set a price alert**, and enter the grade and the price you are waiting for. An alert is reached when the market price, or the cheapest buy-now listing with shipping, is at or under that price. Reached alerts are counted beside **Alerts** in the menu and listed first on that page.
 
-Alerts are saved in your browser only and are checked when a page opens. Email or phone alerts need accounts and a server that is always on. In the demo they run on made-up prices.
+Alerts are saved in your browser, and in your account when you are signed in. They are checked when a page opens. Email or phone alerts need confirmed email addresses or an app, and a server that is always on. In the demo they run on made-up prices.
 
 ## Commands
 
@@ -97,6 +107,8 @@ Never commit `.env`. It holds your keys, and this repository is public.
 | `public/value.js`, `public/import.js` | Collection chart numbers, and reading a person's spreadsheet |
 | `public/collection.js` | Cards you own: saving, totals, backup |
 | `public/alerts.js` | Price alerts: saving, and checking them against prices |
+| `src/accounts.js` | Accounts, sign-in, and each person's lists |
+| `public/lists.js`, `public/sync.js` | Which lists sync, how changes are merged, and when |
 | `public/views.js`, `style.css`, `chart.js` | How it looks |
 | `src/server.js`, `src/queries.js` | Pages and their data |
 

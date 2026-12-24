@@ -1,8 +1,9 @@
-import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, saleForm, importRows, alertRows, alertForm, priceNow } from './views.js';
-import { owned, valued, sell, unsell, readMoney, readDate, dateField, toBackup, fromBackup } from './collection.js';
+import { views, esc, money, moverRows, cardGrid, panel, salesRows, setFlags, art, version, cardName, mainGrade, collectionRows, ownForm, saleForm, importRows, alertRows, alertForm, priceNow, savedNote, signForms, accountHome, codeBox } from './views.js';
+import { owned, valued, sell, unsell, readMoney, readDate, dateField, toBackup, fromBackup, saved } from './collection.js';
 import { alerts, checked, latest } from './alerts.js';
 import { flagSales } from './pricing.js';
 import { drawChart, drawValue } from './chart.js';
+import { account, begin, call, sync, syncState, syncProblem, unsaved, wipe } from './sync.js';
 import { openSheet, readSheet, markOwned, EXAMPLE, MAX_ROWS } from './import.js';
 
 // Where data comes from: the server here, or bundled files in the clickable preview.
@@ -17,7 +18,7 @@ export const setApi = (a) => { api = a; };
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 setFlags((d, grade) => new Set(flagSales(d.sales[grade].map(([t, p, s, , , , l]) => ({ t, v: p + s, likely: !!l }))).filter((s) => !s.used).map((s) => s.t)));
-const watch = { get() { try { return JSON.parse(localStorage.getItem('watch') || '[]'); } catch { return []; } }, set(v) { try { localStorage.setItem('watch', JSON.stringify(v)); return true; } catch { return false; } } };
+const watch = { get() { try { return JSON.parse(localStorage.getItem('watch') || '[]'); } catch { return []; } }, set(v) { try { localStorage.setItem('watch', JSON.stringify(v)); saved(); return true; } catch { return false; } } };
 
 new MutationObserver(() => { for (const c of $$('.stack td:not([data-l])')) c.dataset.l = c.closest('table').rows[0].cells[c.cellIndex]?.textContent || ''; }).observe(document, { childList: true, subtree: true });
 
@@ -153,7 +154,20 @@ function importSheet(done) {
   };
 }
 
-let resize;
+let resize, onMoved = null, hasAccounts = false;
+/** Shows who is signed in, and whether their lists have reached the account. */
+function paintAccount() {
+  const a = account(), l = $('#accountlink'), n = $('#saved'); if (l) l.textContent = a && !a.out ? 'Account' : 'Sign in';
+  if (n) { const h = savedNote(a, hasAccounts, syncState(), syncProblem()); if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; } }
+}
+function watchAccount() {
+  addEventListener('saved', () => { if (!account()?.out) sync(); });
+  addEventListener('synced', (e) => { paintAccount(); if (e.detail.moved) { onMoved?.(); countAlerts(); } });
+  // Coming back to the page or the internet picks up what changed on another device.
+  addEventListener('online', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden && !account()?.out) sync(); });
+  addEventListener('storage', (e) => { if (e.key === 'account') paintAccount(); if (['collection', 'watch', 'alerts'].includes(e.key)) onMoved?.(); });
+  paintAccount(); if (!account()?.out) sync();
+}
 const pages = {
   card(d) {
     let grade = mainGrade(d.grades)?.grade ?? 'Raw'; const opt = { range: 365, view: 'price' };
@@ -207,7 +221,50 @@ const pages = {
     file.onchange = async () => { const f = file.files[0]; if (!f) return; const r = fromBackup(await f.text(), owned.get()); file.value = ''; if (!r) return note('That file is not a collection copy from this site.'); if (!owned.set(r.all)) return note('This browser blocks saving.'); note(r.added ? `Added ${r.added} ${r.added === 1 ? 'entry' : 'entries'}.` : 'Everything in that copy is already here.'); show(); };
     importSheet(show);
     let w = $('#owned').clientWidth; resize = new ResizeObserver(() => { const n = $('#owned')?.clientWidth; if (n && n !== w) { w = n; paint(); } }); resize.observe($('#owned'));
-    await show();
+    onMoved = show; await show();
+  },
+  async watchlist() {
+    const blank = $('#watch').innerHTML, show = async () => { const s = watch.get(), c = s.length ? await api.cards(s) : []; if ($('#watch')) $('#watch').innerHTML = c.length ? cardGrid(c, 'price') : blank; };
+    onMoved = show; await show();
+  },
+  account() {
+    const box = $('#account'), head = (t) => { $('#accounthead').textContent = t; };
+    const wire = (did) => $$('[data-form]', box).forEach((f) => { f.addEventListener('submit', async (e) => {
+      e.preventDefault(); const bad = $('[role=alert]', f), go = $('button.solid', f), act = f.dataset.form; bad.textContent = ''; go.disabled = true;
+      try { await did(act, Object.fromEntries(new FormData(f)), f); } catch (x) { bad.textContent = x.message; } finally { go.disabled = false; }
+    }); });
+    const code = (c) => { head('Your recovery code'); box.innerHTML = codeBox(c); $('#codedone').onclick = draw; $('#codecopy').onclick = async () => { try { await navigator.clipboard.writeText(c); $('#codecopy').textContent = 'Copied'; } catch { $('#codecopy').textContent = 'Copy it by hand'; } }; };
+    let dropped = '';
+    const out = (which, email = '') => {
+      const a = account(); head('Your account');
+      box.innerHTML = (a?.out ? `<p>You were signed out. Sign in again as ${esc(a.email)} to keep saving to your account.</p>` : '') + signForms(which, email || a?.email, a ? 0 : owned.get().length + watch.get().length + alerts.get().length);
+      $$('[data-show]', box).forEach((b) => { b.onclick = () => { out(b.dataset.show, $('[name=email]', box)?.value); $('input', box).focus(); }; });
+      wire(async (act, v) => {
+        // Somebody else's unsent changes in this browser are only dropped after a second, clear yes.
+        const old = account(), next = v.email.trim().toLowerCase();
+        if (old && old.email !== next && unsaved() && dropped !== next) { dropped = next; throw new Error(`This browser has changes for ${old.email} that never reached that account. Sign in as ${old.email} to save them, or press the button again to drop them.`); }
+        const r = await call('account/' + act, v); begin(r); paintAccount();
+        if (r.code) code(r.code); else draw();
+      });
+    };
+    const inside = () => {
+      head('Your account'); box.innerHTML = accountHome(account()); paintAccount();
+      let sure = false;
+      $('#signout').onclick = async () => {
+        const b = $('#signout'); b.disabled = true; await sync();
+        if (unsaved() && !sure) { sure = true; b.disabled = false; b.textContent = 'Sign out anyway'; $('#outerror').textContent = 'Some changes have not reached your account. Signing out now would lose them.'; return; }
+        try { await call('account/signout', {}); } catch (x) { b.disabled = false; $('#outerror').textContent = x.message; return; }
+        wipe(); paintAccount(); countAlerts(); draw();
+      };
+      wire(async (act, v, f) => {
+        const r = await call('account/' + act, v); f.reset();
+        if (act === 'recovery') return code(r.code);
+        if (act === 'delete') { wipe(); paintAccount(); countAlerts(); out('signup'); $('#account').insertAdjacentHTML('afterbegin', '<p role="status">Your account was deleted.</p>'); return; }
+        f.closest('details').open = false; $('#accountnote').textContent = 'Password changed. Your other devices were signed out.';
+      });
+    };
+    const draw = () => { const a = account(); if (a && !a.out) inside(); else out('signin'); };
+    draw();
   },
   async alerts(d) {
     const show = async () => {
@@ -217,11 +274,10 @@ const pages = {
       box.innerHTML = alertRows(checked(mine, cards), d.mode);
       $$('[data-edit]', box).forEach((b) => { b.onclick = () => { const a = mine.find((x) => x.id === b.dataset.edit); editAlert(a, cards.find((c) => c.slug === a.slug), d.mode, show); }; });
     };
-    await show();
+    onMoved = show; await show();
   },
-  async watchlist() { const s = watch.get(); if (s.length) { const c = await api.cards(s); if (c.length && $('#watch')) $('#watch').innerHTML = cardGrid(c, 'price'); } },
 };
 export function start(page, data) { resize?.disconnect(); $$('form.search').forEach(searchBox); pages[page]?.(data); countAlerts(); }
 const boot = document.getElementById('data');
-if (boot) { const { page, data } = JSON.parse(boot.textContent); start(page, data); }
+if (boot) { const { page, data } = JSON.parse(boot.textContent); start(page, data); if (data.accounts) { hasAccounts = true; watchAccount(); } }
 export { views };
