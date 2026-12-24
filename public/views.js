@@ -1,7 +1,7 @@
 // Page templates. Plain functions from data to HTML, used by the server and by the browser.
 import { TEAMS } from './teams.js';
 import { liveLinks, cardQuery } from './links.js';
-import { GRADES, dateField, totals } from './collection.js';
+import { GRADES, dateField, totals, soldRows, soldTotals } from './collection.js';
 
 export const SITE = 'Waxline';
 let link = (kind, slug) => (kind === 'home' ? '/' : slug ? `/${kind}/${slug}` : `/${kind}`);
@@ -94,7 +94,7 @@ ${d.cards.length ? `<h2>${d.cards.length} ${d.cards.length === 1 ? 'card' : 'car
     return `<section class="wrap page"><h1>Sets</h1><p class="lede">Sets with at least one tracked card.</p>${[...by].map(([y, rs]) => `<div class="year"><h2>${y}</h2><ul>${rs.map((r) => `<li><a href="${link('set', r.slug)}">${esc(r.product)}</a> <small>${r.cards} ${r.cards === 1 ? 'card' : 'cards'}</small></li>`).join('')}</ul></div>`).join('')}</section>`; },
   set: (d) => `<section class="wrap page"><h1>${esc(`${d.set.year} ${d.set.product}`)}</h1><p class="lede">${d.cards.length} tracked ${d.cards.length === 1 ? 'card' : 'cards'} from this set.</p>${cardGrid(d.cards, 'number')}</section>`,
   watchlist: () => `<section class="wrap page"><h1>Watchlist</h1><p class="lede">Saved in this browser only.</p><div id="watch">${empty('Nothing saved yet', 'Open a card and choose Watch this card.')}</div></section>`,
-  collection: () => `<section class="wrap page"><h1>My collection</h1><p class="lede">The cards you own, what you paid, and what they sell for now. Your list and what you paid are saved in this browser only.</p><div id="owned">${collectionRows([])}</div>
+  collection: () => `<section class="wrap page"><h1>My collection</h1><p class="lede">The cards you own, what you paid, and what they sell for now. Record deals made in person too, such as at a card show. Your list, prices and notes are saved in this browser only and never change the market prices.</p><div id="owned">${collectionRows([])}</div>
 <h2>Add a card</h2><p>Find the card, open its page and choose Add to my collection.</p>${search(true, 'cq')}
 <h2>Import from a spreadsheet</h2><p>Add many cards at once from an Excel (.xlsx) or CSV file. In Google Sheets or Numbers, download or export your sheet as one of those first. Put one card on each row, with column names in the first row, such as Card, Grade, Quantity, Price paid and Date bought. You check every match before anything is added.</p><p class="acts"><button class="btn" id="sheet">Choose a spreadsheet</button><button class="btn" id="sheetexample">Download an example</button><input type="file" id="sheetfile" accept=".xlsx,.csv,.tsv,.txt,text/csv" aria-label="Spreadsheet to import" hidden></p><p id="sheetnote" role="status"></p><div id="sheetrows"></div>
 <h2>Backup</h2><p>Clearing your browser's data also clears your collection. Download a copy to keep it safe or move it to another device.</p><p class="acts"><button class="btn" id="backup">Download a copy</button><button class="btn" id="restore">Load a copy</button><input type="file" id="restorefile" accept=".json,application/json" aria-label="Collection copy to load" hidden></p><p id="backupnote" role="status"></p></section>`,
@@ -110,7 +110,7 @@ ${d.siblings.length ? `<section class="wrap page"><h2>More ${esc(c.name)} cards<
 <h2>Market price</h2><p>It answers one question: what would this exact card, in this exact grade, sell for today?</p><ul><li>Only finished sales count. Asking prices never do.</li><li>Every version and every grade is priced on its own. A PSA 10 never affects a PSA 9.</li><li>Shipping is included, because a $20 card with $5 shipping cost the buyer $25.</li><li>Newer sales count more than older ones. Busy cards use the last two weeks; slow cards look back up to a year.</li><li>A sale far from every sale around it is left out. If three or more in a row agree on a new level, the price has really moved and they count.</li></ul>
 <h2>Confidence</h2><ul><li><b>High:</b> at least eight sales in 30 days at similar prices.</li><li><b>Medium:</b> at least three sales in 90 days.</li><li><b>Low:</b> fewer than that. Treat it as a hint.</li></ul>
 <h2>Where the data comes from</h2><div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Status</th><th>Notes</th></tr></thead><tbody>${d.coverage.map((r) => `<tr>${r.map((x, i) => (i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>
-<h2>What is not covered</h2><p>Private sales, cash deals at shows, and marketplaces that don't share data. When a shop's card goes out of stock we show it as a likely sale and keep it out of the price.</p><p>Player list: every NFL player since 1920 in the free <a href="https://github.com/nflverse/nflverse-data">nflverse</a> data (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted, with a few corrections of our own.</p></section>`,
+<h2>What is not covered</h2><p>Private sales, cash deals at shows, and marketplaces that don't share data. You can record your own deals in My collection, but they are only for you and never count towards a market price. When a shop's card goes out of stock we show it as a likely sale and keep it out of the price.</p><p>Player list: every NFL player since 1920 in the free <a href="https://github.com/nflverse/nflverse-data">nflverse</a> data (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted, with a few corrections of our own.</p></section>`,
   missing: () => `<section class="wrap page">${empty('Page not found', `Try a search, or go back to the <a href="${link('home')}">home page</a>.`)}</section>`,
 };
 const years = (p) => (p.first ? (p.first === p.last ? `${p.first}` : `${p.first}–${p.last ?? ''}`) : '');
@@ -131,16 +131,29 @@ export function cardGrid(cards, sort) {
 
 const gainText = (c, p) => (c == null ? '<span class="flat">–</span>' : c === 0 ? '<span class="flat">$0.00</span>' : `<span class="${c > 0 ? 'up' : 'down'}"><i aria-hidden="true">${c > 0 ? '▲' : '▼'}</i><span class="sr">${c > 0 ? 'up' : 'down'} </span>${money(Math.abs(c))}${p == null ? '' : ` (${pct(p)})`}</span>`);
 const cardsN = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'card' : 'cards'}`;
-/** The totals and table on the collection page. rows come from valued(). */
-export function collectionRows(rows, mode) {
-  if (!rows.length) return empty('No cards yet', 'Search for a card you own below to add the first one.');
+const WAY = { person: 'In person', online: 'Online' };
+const dealText = (d) => { const t = [WAY[d.via], d.note].filter(Boolean).join(', '); return t ? `<small>${esc(t)}</small>` : ''; };
+const each = (r, v) => (r.qty > 1 && v != null ? `<small>${money(v / r.qty)} each</small>` : '');
+const ownedCard = (r) => (r.card ? `<a href="${link('card', r.card.slug)}">${art(r.card)}<span>${esc(cardName(r.card))}<small>${esc(version(r.card))}</small></span></a>` : `<span>${esc(r.label)}<small>Not in the card list right now</small></span>`);
+const paidCell = (r) => `<td class="r">${r.cost == null ? 'not entered' : money(r.cost)}${each(r, r.cost)}${r.bought == null ? '' : `<small>${day(r.bought)}</small>`}${dealText(r)}</td>`;
+/** The totals and tables on the collection page. all comes from valued() and includes sold cards. */
+export function collectionRows(all, mode) {
+  const rows = all.filter((r) => !r.sale), sold = soldTable(soldRows(all));
+  if (!rows.length) return sold ? empty('No cards right now', 'Every card you added is marked as sold. Search below to add another.') + sold : empty('No cards yet', 'Search for a card you own below to add the first one.');
   const t = totals(rows), sample = mode === 'demo' ? 'Sample value' : 'Value now';
   const left = [t.noValue ? `${cardsN(t.noValue)} with no market price yet` : '', t.noCost ? `${cardsN(t.noCost)} with no price paid` : ''].filter(Boolean);
   return `<div class="read own"><div><p>${sample}</p><strong class="big">${money(t.value)}</strong></div><dl><div><dt>Cards</dt><dd>${t.qty.toLocaleString('en-US')}</dd></div><div><dt>You paid</dt><dd>${money(t.cost)}</dd></div><div><dt>Gain or loss</dt><dd>${gainText(t.gain, t.pct)}</dd></div></dl></div>
 ${left.length ? `<p class="src">Gain or loss leaves out ${left.join(' and ')}.</p>` : ''}${mode === 'demo' ? '<p class="src">Values are made up until real prices are connected. What you paid is your own number.</p>' : ''}
 <div class="bar tight"><h2>${mode === 'demo' ? 'Sample value over time' : 'Value over time'}</h2><fieldset><legend>Range</legend>${[['30', '1M'], ['90', '3M'], ['180', '6M'], ['365', '1Y']].map(([v, n]) => `<label><input type="radio" name="range" value="${v}"><span>${n}</span></label>`).join('')}</fieldset></div><div class="chart" id="valuechart"><p class="cap">Loading the chart…</p></div>
-<h2>Your cards</h2><div class="scroll"><table class="stack owned"><thead><tr><th>Card</th><th>Grade</th><th class="r">Quantity</th><th class="r">You paid</th><th class="r">${sample}</th><th class="r">Gain or loss</th><th><span class="sr">Change</span></th></tr></thead><tbody>${rows.map((r) => { const c = r.card, each = (v) => (r.qty > 1 && v != null ? `<small>${money(v / r.qty)} each</small>` : '');
-    return `<tr><th scope="row">${c ? `<a href="${link('card', c.slug)}">${art(c)}<span>${esc(cardName(c))}<small>${esc(version(c))}</small></span></a>` : `<span>${esc(r.label)}<small>Not in the card list right now</small></span>`}</th><td>${esc(r.grade)}</td><td class="r">${r.qty}</td><td class="r">${r.cost == null ? 'not entered' : money(r.cost)}${each(r.cost)}${r.bought == null ? '' : `<small>${day(r.bought)}</small>`}</td><td class="r">${r.value == null ? 'no price yet' : `<b>${money(r.value)}</b>${each(r.value)}${r.confidence === 'low' ? '<small>low confidence</small>' : ''}`}</td><td class="r">${gainText(r.gain, r.cost ? r.gain / r.cost : null)}</td><td class="r"><button class="btn" data-edit="${esc(r.id)}" aria-label="Edit ${esc(r.label)}, ${esc(r.grade)}">Edit</button></td></tr>`; }).join('')}</tbody></table></div>`;
+<h2>Your cards</h2><div class="scroll"><table class="stack owned"><thead><tr><th>Card</th><th>Grade</th><th class="r">Quantity</th><th class="r">You paid</th><th class="r">${sample}</th><th class="r">Gain or loss</th><th><span class="sr">Change</span></th></tr></thead><tbody>${rows.map((r) => { const label = `${esc(r.label)}, ${esc(r.grade)}`;
+    return `<tr><th scope="row">${ownedCard(r)}</th><td>${esc(r.grade)}</td><td class="r">${r.qty}</td>${paidCell(r)}<td class="r">${r.value == null ? 'no price yet' : `<b>${money(r.value)}</b>${each(r, r.value)}${r.confidence === 'low' ? '<small>low confidence</small>' : ''}`}</td><td class="r">${gainText(r.gain, r.cost ? r.gain / r.cost : null)}</td><td class="r"><span class="acts"><button class="btn" data-sell="${esc(r.id)}" aria-label="Record a sale of ${label}">Record sale</button><button class="btn" data-edit="${esc(r.id)}" aria-label="Edit ${label}">Edit</button></span></td></tr>`; }).join('')}</tbody></table></div>${sold}`;
+}
+/** Cards the person has sold. rows come from soldRows(). */
+function soldTable(rows) {
+  if (!rows.length) return '';
+  const t = soldTotals(rows);
+  return `<h2>Sold cards</h2><p>${cardsN(t.qty)} sold for ${money(t.got)}. ${t.profit == null ? 'Enter what you paid to see your profit.' : `Profit or loss: ${gainText(t.profit, t.pct)}${t.noCost ? `, leaving out ${cardsN(t.noCost)} with no price paid` : ''}`}</p>
+<div class="scroll"><table class="stack owned"><thead><tr><th>Card</th><th>Grade</th><th class="r">Quantity</th><th class="r">You paid</th><th class="r">Sold for</th><th class="r">Profit or loss</th><th><span class="sr">Change</span></th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${ownedCard(r)}</th><td>${esc(r.grade)}</td><td class="r">${r.qty}</td>${paidCell(r)}<td class="r"><b>${money(r.got)}</b>${each(r, r.got)}<small>${day(r.sale.date)}</small>${dealText(r.sale)}</td><td class="r">${gainText(r.profit, r.cost ? r.profit / r.cost : null)}</td><td class="r"><button class="btn" data-sale="${esc(r.id)}" aria-label="Edit the sale of ${esc(r.label)}, ${esc(r.grade)}">Edit sale</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 /** The check before an import. Each row is one from readSheet() plus what the card finder said: {card, reason, options, grade, already, pick}. */
 export function importRows(rows, unused) {
@@ -150,6 +163,20 @@ export function importRows(rows, unused) {
     return `<tr${can || r.options?.length ? '' : ' class="off"'}><td><label class="chk"><input type="checkbox" data-row="${i}" aria-label="Add ${esc(r.text)}"${r.pick ? ' checked' : ''}${can ? '' : ' disabled'}></label></td><td>${esc(r.text || '(empty)')}</td><td>${why && !r.problem && r.options?.length ? `<select data-choose="${i}" aria-label="Card for ${esc(r.text)}"><option value="">Choose the card, or leave out</option>${r.options.map((c) => `<option value="${esc(c.slug)}"${r.card?.slug === c.slug ? ' selected' : ''}>${esc(name(c))}</option>`).join('')}</select>` : can ? esc(name(r.card)) : 'Not added'}${[why, r.already ? 'already in your collection' : '', ...r.notes].filter(Boolean).map((n) => `<small>${esc(n[0].toUpperCase() + n.slice(1))}</small>`).join('')}</td><td>${r.problem ? '–' : esc(r.grade)}</td><td class="r">${Number.isFinite(r.qty) ? r.qty : '–'}</td><td class="r">${r.paid == null ? 'not entered' : money(r.paid)}</td><td>${r.bought == null ? 'not entered' : day(r.bought)}</td></tr>`; }).join('')}</tbody></table></div>
 <p class="acts more"><button class="btn solid" id="sheetadd"${ready ? '' : ' disabled'}>${ready ? `Add ${ready} ${ready === 1 ? 'row' : 'rows'} to my collection` : 'Nothing ticked yet'}</button><button class="btn" id="sheetcancel">Close this list</button></p>`;
 }
+/** How and where a deal was made. The same two fields serve buying and selling. */
+const dealFields = (d, label) => `<label>${label} (optional)<select name="via"><option value="">Not entered</option>${Object.entries(WAY).map(([v, n]) => `<option value="${v}"${d.via === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+<label>Note (optional)<input name="note" maxlength="120" autocomplete="off" placeholder="Such as the card show or shop" value="${esc(d.note)}"></label>`;
+/** The form for recording a sale, or changing one already recorded. row is one from valued(); today is a date field value. */
+export function saleForm(r, mode, today) {
+  const s = r.sale ?? {}, one = r.value == null ? null : r.value / r.qty;
+  return `<form method="dialog"><h2>${r.sale ? 'Edit sale' : 'Record a sale'}</h2><p>${esc(r.label)}, ${esc(r.grade)}${r.sale && r.qty > 1 ? `, ${r.qty} cards` : ''}</p>
+${r.sale || one == null ? '' : `<p class="src">${mode === 'demo' ? 'Sample market price, not a real one' : 'Market price now'}: ${money(one)}</p>`}
+${r.sale || r.qty === 1 ? '' : `<label>How many did you sell?<input name="qty" type="number" inputmode="numeric" min="1" max="${r.qty}" step="1" required value="1"><small>You have ${r.qty}.</small></label>`}
+<label>Price you got for each, in US dollars<input name="price" inputmode="decimal" autocomplete="off" required aria-describedby="pricehint" value="${s.price == null ? '' : (s.price / 100).toFixed(2)}"><small id="pricehint">Take off any fees or shipping you paid.</small></label>
+<label>Date sold<input name="date" type="date" required max="${today}" value="${s.date == null ? today : dateField(s.date)}"></label>
+${dealFields(s, 'How you sold it')}
+<p class="down" role="alert" id="ownerror"></p><p class="acts"><button class="btn solid" value="save">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${r.sale ? '<button class="btn" type="button" data-act="undo">Undo this sale</button>' : ''}</p></form>`;
+}
 /** The form for adding or changing an owned card. */
 export function ownForm(e, isNew) {
   const known = e.grade === 'Raw' || GRADES.some(([, gs]) => gs.includes(e.grade)), opt = (g, n = g) => `<option value="${esc(g)}"${g === e.grade ? ' selected' : ''}>${esc(n)}</option>`;
@@ -158,6 +185,7 @@ export function ownForm(e, isNew) {
 <label>How many<input name="qty" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${e.qty}"></label>
 <label>Price paid for each, in US dollars<input name="paid" inputmode="decimal" autocomplete="off" aria-describedby="paidhint" value="${e.paid == null ? '' : (e.paid / 100).toFixed(2)}"><small id="paidhint">Include shipping and grading fees. Leave blank if you don't know.</small></label>
 <label>Date bought (optional)<input name="bought" type="date" value="${dateField(e.bought)}"></label>
+${dealFields(e, 'How you bought it')}
 <p class="down" role="alert" id="ownerror"></p><p class="acts"><button class="btn solid" value="save">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${isNew ? '' : '<button class="btn" type="button" data-act="remove">Remove from collection</button>'}</p></form>`;
 }
 

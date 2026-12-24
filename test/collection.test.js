@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADES, readMoney, readDate, dateField, clean, valued, totals, toBackup, fromBackup } from '../public/collection.js';
-import { collectionRows, ownForm } from '../public/views.js';
+import { GRADES, readMoney, readDate, dateField, clean, sell, unsell, valued, totals, soldRows, soldTotals, toBackup, fromBackup } from '../public/collection.js';
+import { collectionRows, ownForm, saleForm } from '../public/views.js';
 import { parseTitle } from '../src/parse-title.js';
 
 const entry = (x) => ({ id: 'a', slug: 'x-1', label: 'Card', grade: 'PSA 10', qty: 1, paid: null, bought: null, ...x });
@@ -46,4 +46,28 @@ test('grades are spelled the way the title reader spells them', () => {
     const words = g === 'CGC 10 Pristine' ? 'CGC Pristine 10' : g === 'BGS 10 Black Label' ? 'BGS Black Label' : g;
     assert.equal(parseTitle(`2017 Panini Prizm Patrick Mahomes #269 ${words}`).grade, g);
   }
+});
+
+const sale = { price: 20000, date: readDate('2024-06-01'), via: 'person', note: 'Card show' };
+test('selling some copies keeps the rest, and undoing it joins them again', () => {
+  const before = clean([entry({ qty: 3, paid: 10000 })]), after = sell(before, 'a', 2, sale, 'b');
+  assert.deepEqual(after.map((e) => [e.id, e.qty, !!e.sale]), [['a', 1, false], ['b', 2, true]]);
+  assert.deepEqual(clean(JSON.parse(JSON.stringify(after))), after); assert.deepEqual(unsell(after, 'b'), before);
+  const all = sell(before, 'a', 3, sale, 'c'); assert.deepEqual(all.map((e) => [e.id, e.qty, e.sale]), [['a', 3, sale]]); assert.deepEqual(unsell(all, 'a'), before);
+  for (const q of [0, 4, 1.5, NaN]) assert.equal(sell(before, 'a', q, sale, 'b'), null);
+  assert.equal(sell(all, 'a', 1, sale, 'b'), null);
+});
+test('profit on sold cards leaves out those with no price paid', () => {
+  const t = soldTotals(soldRows(valued(clean([entry({ qty: 2, paid: 15000, sale }), entry({ id: 'b', sale }), entry({ id: 'c', paid: 1 })]), [card])));
+  assert.deepEqual([t.qty, t.got, t.profit, t.pct, t.noCost], [3, 60000, 10000, 1 / 3, 1]);
+});
+test('a sold card leaves the totals but stays on the page', () => {
+  const html = collectionRows(valued(clean([entry({ paid: 1 }), entry({ id: 'b', qty: 5, paid: 100, sale })]), [card]), 'live');
+  assert.match(html, /<dt>Cards<\/dt><dd>1<\/dd>/); assert.match(html, /5 cards sold for \$1,000/); assert.match(html, /In person, Card show/);
+});
+test('an unreadable sale drops the entry instead of making it owned again', () => { assert.deepEqual(clean([entry({ sale: { price: 'x', date: 1 } }), entry({ id: 'b', sale: { price: 1 } })]), []); });
+test('entries saved before deals existed still load', () => { const [e] = clean([entry()]); assert.deepEqual([e.via, e.note, e.sale], [null, null, null]); });
+test('a hostile note is shown as text', () => {
+  const bad = '"><script>1</script>', e = clean([entry({ note: bad, sale: { ...sale, note: bad } })])[0], [r] = valued([e], [card]);
+  for (const html of [collectionRows([r], 'live'), saleForm(r, 'live', '2026-01-01'), ownForm(e, false)]) assert.ok(!html.includes('<script>'));
 });
