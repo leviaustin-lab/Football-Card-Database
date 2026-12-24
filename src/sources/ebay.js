@@ -46,9 +46,12 @@ export const ebay = {
   async sync({ db, ingest, touched, fetchFn = fetch, now = Date.now() }) {
     const out = { calls: 0, added: 0, updated: 0, review: 0, ended: 0, sold: 0 };
     const cap = Number(env.EBAY_CALLS_PER_SYNC || 150);
-    // Players people actually have cards for come first, then whoever has waited longest.
-    const players = db.prepare(`SELECT p.id,p.name FROM players p LEFT JOIN (SELECT player_id,count(*) n FROM cards GROUP BY 1) c ON c.player_id=p.id
-      ORDER BY p.last_synced > ?, c.n IS NULL, p.last_synced, p.last DESC, p.draft_pick IS NULL, p.draft_pick LIMIT ?`).all(now - 6 * 36e5, Math.ceil(cap * 0.7));
+    // Up to half the searches keep players who have cards fresh. The rest find cards for players who have none yet,
+    // newest players first, so the catalog keeps growing however many cards there are.
+    const room = Math.ceil(cap * 0.7);
+    const pick = (has, limit) => db.prepare(`SELECT id,name FROM players WHERE last_synced<=? AND id ${has ? '' : 'NOT '}IN (SELECT player_id FROM cards)
+      ORDER BY last_synced, last DESC, draft_pick IS NULL, draft_pick LIMIT ?`).all(now - 6 * 36e5, limit);
+    const known = pick(true, Math.ceil(room / 2)), players = [...known, ...pick(false, room - known.length)];
     const mark = db.prepare('UPDATE players SET last_synced=? WHERE id=?');
     for (const p of players) {
       const r = await get(fetchFn, `/item_summary/search?category_ids=261328&limit=200&filter=${encodeURIComponent('buyingOptions:{FIXED_PRICE|AUCTION}')}&q=${encodeURIComponent(p.name + ' football')}`);
